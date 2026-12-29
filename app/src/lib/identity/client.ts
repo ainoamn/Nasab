@@ -14,10 +14,9 @@ export function pageOrigin() {
   return typeof window === "undefined" ? "" : window.location.origin.replace(/\/$/, "");
 }
 
-/** نَسَب منتج — ليس مضيف الهوية. */
+/** نَسَب منتج — ليس مضيف الهوية. localhost هنا هو نَسَب لا الهوية. */
 export function isIdentityOrigin(origin = pageOrigin()) {
-  const here = origin.replace(/\/$/, "");
-  return here === DEFAULT_IDENTITY_ISSUER.replace(/\/$/, "") || /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(here);
+  return origin.replace(/\/$/, "") === DEFAULT_IDENTITY_ISSUER.replace(/\/$/, "");
 }
 
 export function identityApiUrl(path: string) {
@@ -26,17 +25,16 @@ export function identityApiUrl(path: string) {
   return `${DEFAULT_IDENTITY_ISSUER}${normalized}`;
 }
 
-export async function identityFetch(path: string, init?: RequestInit) {
+export function identityFetch(path: string, init?: RequestInit) {
   const headers = windowFetchHeaders(init?.headers);
-  const response = await fetch(identityApiUrl(path), {
+  const responsePromise = fetch(identityApiUrl(path), {
     cache: "no-store",
     credentials: "include",
     ...init,
     headers,
   });
-  const clone = response.clone();
-  void clone
-    .json()
+  void responsePromise
+    .then((response) => response.clone().json())
     .then((data: { token?: unknown; user?: { id?: string } | null } | null) => {
       if (!data || typeof data.token !== "string") return;
       const sub = typeof data.user?.id === "string" ? data.user.id : readActiveAu();
@@ -44,7 +42,7 @@ export async function identityFetch(path: string, init?: RequestInit) {
       else captureWindowToken(data.token);
     })
     .catch(() => undefined);
-  return response;
+  return responsePromise;
 }
 
 export function currentReturnPath() {

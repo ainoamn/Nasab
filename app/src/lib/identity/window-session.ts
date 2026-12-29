@@ -67,7 +67,6 @@ export function setActiveAu(sub: string) {
   sessionStorage.setItem(ACTIVE_AU_KEY, sub);
 }
 
-/** Token for this tab's bound account (URL ?au= → map → window token). */
 export function boundWindowToken(): string {
   if (typeof window === "undefined") return "";
   if (sessionStorage.getItem(WINDOW_SIGNED_OUT_KEY) === "1") return "";

@@ -3,6 +3,7 @@
 > **الحالة:** معتمد للتطبيق في كل مستودع منتج.  
 > **المصدر:** [BHD-UNIFIED-LOGIN-AND-APPS.md](BHD-UNIFIED-LOGIN-AND-APPS.md) القسم **0.7** و**4.9**  
 > **Issuer:** `https://id.bhd-om.com`  
+> **الربط الحي:** [https://id.bhd-om.com/admin#connect](https://id.bhd-om.com/admin#connect) و[`BHD-IDENTITY-RUNTIME.md`](BHD-IDENTITY-RUNTIME.md) — مدة الجلسة والنوافذ من API لا من نسخة محلية.  
 > **لا تغيّر هذه القواعد محلياً.**
 
 انسخ هذا الملف إلى `docs/BHD-PRODUCT-SSO-ADMIN.md` داخل مستودع المنتج ونفّذه حرفياً.
@@ -75,6 +76,7 @@
 | BHD R | `/ar/portal` |
 | المتجر | `/dashboard` |
 | المكتب | `/ar` |
+| الموارد البشرية | `/` |
 | بوابة بن حمود | `/company` |
 
 اسمح بهذه المسارات في تحقق `returnTo` الآمن. الإدارة تبقى عبر `admin-entry` فقط.
@@ -84,12 +86,12 @@
 انسخ [`BHD-SESSION-POLICY.md`](BHD-SESSION-POLICY.md) ونفّذه:
 
 - [ ] لا خمول 48 ساعة ولا `SessionKeepAlive`
-- [ ] كوكي الجلسة المحلية 400 يوم، تُمسح عند «خروج» فقط
+- [ ] كوكي الجلسة المحلية 40 يوماً ثم دخول جديد، أو تُمسح عند «خروج»
 - [ ] `GET /api/auth/me` من الكوكي فقط، بلا قاعدة بيانات وبلا `Set-Cookie` — الرأس يظهر فوراً
 - [ ] لا جوجل محلي ولا One Tap؛ لا تحميل GIS إلا بعد ضغطة
 - [ ] لا `router.refresh()` عند عودة التبويب
 - [ ] الدخول/الخروج/`start`/`callback` والتنقل الداخلي أسرع من جزء من الثانية
-- [ ] تبديل الحساب من رأس الهوية؛ بعد التبديل `start` صامت بالحساب الجديد
+- [ ] تبديل الحساب من الرأس بلا وميض (`POST` هوية ثم JSON). فتح تطبيق آخر = `workspacePath` مباشرة؛ `start` فقط بلا جلسة. انسخ [`BHD-ACCOUNT-SWITCHER.md`](BHD-ACCOUNT-SWITCHER.md)
 
 ### 3.6 بعد نجاح المسار الحي
 

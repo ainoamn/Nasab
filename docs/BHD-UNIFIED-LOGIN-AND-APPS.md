@@ -288,6 +288,8 @@ sequenceDiagram
 | GET | `/login` | الإنسان |
 | GET | `/account` | الإنسان بعد الدخول |
 | GET/PATCH | `/api/account` | صفحة الحساب (جلسة هوية) |
+| POST | `/api/account/translate-name` | ترجمة الاسم عربي/إنجليزي (OpenAI ثم gtx) |
+| GET/POST | `/api/account/file?kind=civil_id\|passport` | مرفق البطاقة أو الجواز (جلسة هوية) |
 | POST | `/api/auth/login` `/register` `/google` `/logout` | شاشة الهوية |
 
 `/oauth/authorize` إن وُجدت جلسة يصدر الكود فوراً (هنا يحدث «الدخول المباشر» عند التنقل). إن لم توجد يحوّل إلى `/login?next=...`.
@@ -298,10 +300,12 @@ sequenceDiagram
 
 ليست بطاقة الرأس الصغيرة. بعد «الحساب» في المشغّل:
 
-- بيانات الملف (اسم، بريد غير قابل للتعديل من هنا، هاتف، عنوان)
+- بيانات الملف الإلزامية: الاسم بالعربية والإنجليزية، الجنسية، الجنس، تاريخ الميلاد، رقم الهاتف. البطاقة والجواز وتواريخهما ومرفقاتهما اختيارية. عند الحفظ تُعلَّم النواقص بالأحمر ثم تتحول للأخضر بعد التعبئة.
+- ترجمة الاسم: نفس مسار BHD R — بوابة الذكاء الاصطناعي إن وُجدت، ثم Google gtx ثم MyMemory. التسجيل يدعم **فرد** و**شركة**.
+- المرفقات تُحفظ في Neon `bhd_user_files` (base64) لأن نظام ملفات Vercel غير دائم. الصيغ: jpeg/png/webp/pdf حتى 4 ميغابايت.
 - المواقع المرتبطة من الكتالوج + تذاكر OAuth إن وُجدت
 - الاشتراكات: فارغة حتى يبلّغ المنتج عنها؛ فواتير المنتج **لا تُعرض هنا**
-- الحفظ يكتب `bhd_users` و`bhd_contacts` (SELF). المنتجات تأخذ الاسم/الهاتف من التوكن أو `userinfo` عند الدخول التالي
+- الحفظ يكتب `bhd_users` و`bhd_contacts` (SELF) و`bhd_user_files`. المنتجات تأخذ الاسم/الهاتف من التوكن أو `userinfo` عند الدخول التالي
 
 ### 3.5 مشغّل التطبيقات بعد الدخول
 
@@ -604,7 +608,7 @@ authorize وtoken دائماً على https://id.bhd-om.com وليس أصل ال
 
 | البند | التوثيق |
 |---|---|
-| تاريخ التثبيت الحي | 18–19 أغسطس 2026 — OIDC ثم المشغّل · 4 أكتوبر 2026 — جلسة حتى الخروج · 20 أكتوبر 2026 — حسابات متعددة · سرعة بلا وميض · حارس Edge لمساحة العمل (SSO صامت) |
+| تاريخ التثبيت الحي | 18–19 أغسطس 2026 — OIDC ثم المشغّل · 4 أكتوبر 2026 — جلسة حتى الخروج · 20 أكتوبر 2026 — حسابات متعددة · 29 ديسمبر 2026 — وثائق النسخ + Bearer النافذة + جلسة 40 يوماً |
 | `client_id` | `bhd-nasab` |
 | الأصل | `https://nasab.bhd-om.com` (نسخة Vercel: `https://nasab-mu.vercel.app`) |
 | `redirect_uri` | `https://nasab.bhd-om.com/api/auth/bhd/callback` + `https://nasab-mu.vercel.app/api/auth/bhd/callback` + `http://localhost:5173/api/auth/bhd/callback` |
@@ -612,7 +616,7 @@ authorize وtoken دائماً على https://id.bhd-om.com وليس أصل ال
 | كيف يعمل الدخول | زر «تسجيل الدخول» → `GET /api/auth/bhd/start` → `https://id.bhd-om.com/oauth/authorize` (ليس أصل نَسَب) → `callback` يربط `bhd_sub` (يبقي دور الأدمن المحلي إن وُجد بالبريد) ويمسح جلسة المنتج السابقة → كوكي `kimi_sid`. جوجل وكلمة المرور المحلية معطّلان عند جاهزية SSO |
 | كيف يعمل التنقل الصامت | كوكي `bhd_id` على مضيف الهوية فقط؛ نَسَب لا يقرأ كوكي البوابة |
 | المشغّل | `AppHeader` بعد جلسة نَسَب فقط. «الحساب» → `https://id.bhd-om.com/account`. إعدادات الشجرة/الفوترة تبقى `/account` داخل نَسَب |
-| جلسة المنتج | حتى «خروج» — `BHD-SESSION-POLICY.md`. عزل بأسلوب جوجل — `BHD-ACCOUNT-SWITCHER.md`: تبديل → `POST /switch` ثم `applyAccountIsolation` (`start?returnTo=`)؛ `add=1` للإضافة فقط؛ `BhdSilentSso` + حارس Edge؛ شارة المصدر بجانب البريد. |
+| جلسة المنتج | 40 يوماً أو حتى «خروج» — `BHD-SESSION-POLICY.md` و`maxAge` من `/api/bhd/runtime`. نوافذ متعددة عبر `window-session.ts` و`identityFetch` Bearer. عزل التبديل عبر `rebind`. الحماية على الهوية؛ القفل الأمني → `/recover`. |
 | الإدارة | صلاحية محلية `users.role=admin` فقط مربوط بـ `bhd_sub`. مسار الدخول: `GET /api/auth/admin-entry` → SSO → `/admin`. لا `/login?admin=1` ولا كلمة مرور محلية للمستخدم النهائي. غير المشرف يرى منعاً صريحاً. أدمن منصة الهوية لا يفتح نَسَب |
 | الفوتر | صف «برامجنا» من الكتالوج + روابط عن الشركة/الهوية/apps/الخصوصية/الشروط/الأمان على `www.bhd-om.com` + «دخول الإدارة» → `/api/auth/admin-entry` |
 | الهوية البصرية | حبر `#092d24` · أخضر `#075c45` · رمل `#fbfaf7`/`#f4f0e8` · IBM Plex Sans Arabic (لون تمييز نَسَب في أيقونة المشغّل فقط) |
@@ -620,7 +624,7 @@ authorize وtoken دائماً على https://id.bhd-om.com وليس أصل ال
 | عمود `bhd_sub` | جدول `users` (Neon PostgreSQL) |
 | قلب `mode` إلى `sso` | 19 أغسطس 2026 في `lib/bhd/apps.ts` داخل ONE-BHD |
 | أسرار (أسماء فقط) | `BHD_IDENTITY_ISSUER`, `BHD_OAUTH_CLIENT_ID`, `BHD_OAUTH_CLIENT_SECRET`, `BHD_OAUTH_REDIRECT_URI`, `BHD_IDENTITY_TOKEN_SECRET`, `APP_SECRET`, `DATABASE_URL` |
-| التقنيات الكاملة لبناء هذا الموقع وكيف يعمل | SPA: Vite + React + TypeScript + Tailwind + tRPC من المتصفح. الخادم: Hono داخل `app/server` يُنشر دالة Vercel واحدة (`Root Directory = app`، مشروع `nasab`). البيانات: Neon PostgreSQL (eu-west-2) عبر Drizzle ومسار Neon HTTP sidecar. الجلسة: JWT HS256 في كوكي Host-only اسمها `kimi_sid` موقَّعة بـ `APP_SECRET`، 400 يوم أو حتى «خروج» بلا خمول. الواجهة عربية/إنجليزية. المدفوعات (تحويل بنكي / ثواني / Stripe) والكوبونات محلية في نَسَب. الاختبار: Vitest. |
+| التقنيات الكاملة لبناء هذا الموقع وكيف يعمل | SPA: Vite + React + TypeScript + Tailwind + tRPC من المتصفح. الخادم: Hono داخل `app/server` يُنشر دالة Vercel واحدة (`Root Directory = app`، مشروع `nasab`). البيانات: Neon PostgreSQL (eu-west-2) عبر Drizzle ومسار Neon HTTP sidecar. الجلسة: JWT HS256 في كوكي Host-only اسمها `kimi_sid` موقَّعة بـ `APP_SECRET`، 40 يوماً أو حتى «خروج» بلا خمول. الواجهة عربية/إنجليزية. المدفوعات (تحويل بنكي / ثواني / Stripe) والكوبونات محلية في نَسَب. الاختبار: Vitest. |
 | ما لم يُوحَّد | الأشجار، الأعضاء، الدعوات، القصص، GEDCOM، فواتير نَسَب، الخطط، أدوار الشجرة |
 | فريق الصيانة | مستودع `ainoamn/Nasab` |
 
@@ -709,7 +713,7 @@ authorize وtoken دائماً على https://id.bhd-om.com وليس أصل ال
 | عمود `bhd_sub` في أي جدول | `User.bhdSub` (فريد) — Prisma/PostgreSQL (Neon) |
 | كيف يعمل الدخول والتنقل الصامت هنا | `/login` غلاف إلى `start` (طوارئ `?local=1`). `callback`: `state` ← تبديل الرمز من الخادم ← JWKS ثم `userinfo` مع فحص `iss/aud/exp/nonce` و`email_verified`. الربط `bhdSub` ← البريد الموثّق ← حساب جديد، ثم ربط الدعوات المعلّقة بالبريد، وإن لم تكن له عضوية تُنشأ له منشأة خاصة وهو مسؤولها (§0.7: مستخدم + شركة، أدمن تلك الشركة فقط) — بلا تفعيل يدوي. بيانات كل منشأة معزولة بجدول `Membership`. جلسة `hr_session` 400 يوم بلا خمول ولا `Set-Cookie` عند القراءة. تحقق: `/login` ← 307 `start` ← 302 `authorize` ← شاشة الهوية؛ الخروج ← `end-session` ← العودة إلى المنتج |
 | أين رُكِّب المشغّل | رأس `src/app/(app)/layout.tsx`؛ `apps.ts` و`BhdAppIcon` و`BhdAppSwitcher` منسوخة حرفياً؛ فوتر §0.5 في `src/components/bhd/site-footer.tsx` |
-| تاريخ قلب `mode` إلى `sso` في ONE-BHD | — المنتج ليس في الكتالوج المجمّد بعد؛ يُضاف بعد النشر على أصل إنتاجي |
+| تاريخ قلب `mode` إلى `sso` في ONE-BHD | 20 أكتوبر 2026 — أُضيف إلى الكتالوج والمشغّل والحساب والفوتر على `https://hr.bhd-om.com` |
 | أسرار البيئة (أسماء فقط) | `AUTH_SECRET`، `BHD_IDENTITY_ISSUER`، `BHD_OAUTH_CLIENT_ID`، `BHD_OAUTH_CLIENT_SECRET`، `BHD_OAUTH_REDIRECT_URI`، `BHD_ADMIN_EMAILS`، `APP_ORIGIN`، `DATABASE_URL`، `DATABASE_URL_UNPOOLED` |
 | **التقنيات الكاملة لبناء هذا الموقع وكيف يعمل** | Next.js 15 App Router + Server Actions، React 19، TypeScript، Tailwind v4، Prisma 6 + PostgreSQL على Neon (مشروع مستقل «BHD HR»)، الملفات المرفوعة مخزّنة في جدول `StoredFile` وتُخدَم عبر `/files/[name]` بعد التحقق، `jose`؛ لا طوابير ولا مدفوعات؛ منشور على Vercel (`bhd-hr.vercel.app`، النشر تلقائي عند الدفع إلى `main`)؛ المراقبة عبر `AuditLog` داخل النظام. التفاصيل: `docs/BHD-HR-TECHNICAL.md` في المستودع |
 | ما بقي محلياً ولم يُوحَّد | دخول طوارئ `?local=1` للمسؤول؛ العضوية والأدوار `ADMIN` / `MANAGER` / `VIEWER` / `CUSTOM` (صلاحيات لكل قسم، ودعوة برابط `/invite/<token>`) محلية لكل منشأة (`Membership` مربوط بالحساب)؛ الهوية لا تمنح صلاحية |

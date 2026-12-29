@@ -1,7 +1,7 @@
 export const Session = {
   cookieName: "kimi_sid",
-  /** 400 يوم أو حتى «خروج» — بلا خمول (docs/BHD-SESSION-POLICY.md) */
-  maxAgeMs: 400 * 24 * 60 * 60 * 1000,
+  /** 40 يوماً أو حتى «خروج» — بلا خمول (docs/BHD-SESSION-POLICY.md). المدة الحيّة من /api/bhd/runtime. */
+  maxAgeMs: 40 * 24 * 60 * 60 * 1000,
 } as const;
 
 export const ErrorMessages = {

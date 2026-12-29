@@ -18,3 +18,12 @@ describe("identity client helpers", () => {
     expect(href).toContain("auth%2Fcontinue");
   });
 });
+
+describe("window session headers", () => {
+  it("exports the same window token keys as identity", async () => {
+    const session = await import("./window-session");
+    expect(session.WINDOW_TOKEN_KEY).toBe("bhd_window_token");
+    expect(session.WINDOW_SIGNED_OUT_KEY).toBe("bhd_window_signed_out");
+    expect(session.ACCOUNT_TOKENS_KEY).toBe("bhd_account_tokens");
+  });
+});

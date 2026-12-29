@@ -9,7 +9,9 @@
 - CSP: `script-src` + `connect-src` لـ `id.bhd-om.com`
 - `POST/GET /api/auth/bhd/rebind` — عزل Bearer
 - كتالوج حي في `BhdAppSwitcher` + `BhdSiteFooter` (`useBhdCatalog`)
-- `maxAge` كوكي المنتج من `/api/bhd/runtime`
+- `maxAge` كوكي المنتج من `/api/bhd/runtime` (40 يوماً)
+- `window-session.ts` + `identityFetch` Bearer لكل نافذة
+- وثائق النسخ منشورة تحت `/docs/`
 
 ## مراجع
 

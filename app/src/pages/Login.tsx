@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect } from "react";
 import { Link, useSearchParams } from "react-router";
 import { bhdAdminEntryHref, bhdStartHref } from "@/const";
 import { NASAB_WORKSPACE_PATH } from "@/lib/identity/accounts";
+import { identityRecoverUrl } from "@/lib/identity/client";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { TreePalm } from "lucide-react";
@@ -63,6 +64,10 @@ export default function Login() {
   }, [loginError, t]);
 
   useLayoutEffect(() => {
+    if (loginError === "ACCOUNT_SECURITY_HOLD" || loginError === "security_hold") {
+      window.location.replace(identityRecoverUrl());
+      return;
+    }
     if (loginError || dbBlocked) return;
     if (addAccount) {
       /* الإضافة تتم على الهوية فقط — لا تبقَ على /login?add=1 في نَسَب */

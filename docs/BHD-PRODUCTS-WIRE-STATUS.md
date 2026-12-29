@@ -1,32 +1,34 @@
-﻿# حالة ربط منتجات BHD بالهوية الحيّة
+﻿# حالة ربط منتجات BHD — عزل صامت موحّد
 
-> **آخر تحديث:** 29 أكتوبر 2026 (بعد §95 — كتابة `bhd_id` عند كل تبديل على الهوية)  
+> **آخر تحديث:** 12 نوفمبر 2026  
 > **الهوية:** https://id.bhd-om.com  
-> **مرجع العزل:** `BHD-ACCOUNT-ISOLATION.md`
+> **الكتالوج الحي:** https://id.bhd-om.com/api/bhd/catalog  
+> **مرجع الكتالوج:** `docs/BHD-CATALOG-APPS-2026-11-12.md`
 
-## أين يعيش الإصلاح؟
+## الأسلوب (كل المواقع)
 
-| الطبقة | ماذا؟ |
-|---|---|
-| **ONE-BHD / id.bhd-om.com** | `/api/auth/switch` يعيد كتابة `bhd_id` دائماً + `me` يعيد `token` — ينعكس على **كل** المواقع فور النشر |
-| **كل منتج** | `POST /api/auth/bhd/rebind` من Bearer النافذة بعد التبديل + كتالوج حي + سكربت الهوية |
+- `?au=<sub>` + رموز لكل حساب في sessionStorage  
+- `silentRebind` JSON بلا ملاحظات على التحديث  
+- غطاء فارغ فقط عند تبديل صريح  
+- الربط من: `id.bhd-om.com` (switch/me/catalog) + `/api/auth/bhd/rebind` محلياً  
+- شريط الأيقونات والفوتر من `GET /api/bhd/catalog` الحي
 
-## المستودعات
+## كتالوج الأيقونات / الفوتر (كل مستودعات اللقطة)
 
-| المستودع | سلك المنتج (rebind/كتالوج) | وثائق العزل المحدَّثة |
-|---|---|---|
-| ONE-BHD | مصدر الهوية | نعم (§95) |
-| BHD-HR | نعم | نعم (هذه الدفعة) |
-| WAZEN | نعم | نعم |
-| hisaby | نعم | نعم |
-| BHD-STOR | نعم | نعم |
-| BHD-R | نعم | نعم |
-| Nasab | نعم | نعم |
-| bhd-om | نعم | نعم |
-| ainoamn-ain-oman-web | نعم (حد أدنى) | نعم |
-| nextjs-boilerplate | قالب | نعم |
+account · portal (bhd-om) · wazen · hisaby · nasab · bhd-r · store · office · hr · legal · work · cars · hikaya · ain · boilerplate · ahhha
 
-## تحقق
+## مواقع السلك (12 نوفمبر 2026)
 
-1. على https://id.bhd-om.com/account بدّل حسابين → بيانات الحساب الجديد فقط.
-2. على أي منتج: نفس التبديل → `rebind` ثم بيانات الحساب الجديد.
+| المستودع | client_id | commit | نشر |
+|---|---|---|---|
+| ONE-BHD (الهوية/الكتالوج) | — | `3ccba98` | Ready → id.bhd-om.com |
+| Legal-Practice-Management | `bhd-legal` | `c677a21` (+ إصلاح بناء TS) | legal-office-web |
+| Business-Management | `bhd-work` | `b01c97c` | يحتاج ربط Vercel / دومين work.bhd-om.com |
+| -BHD-Cars | `bhd-cars` | `0de50db` | Ready (bhd-cars) |
+| hikaya | `bhd-hikaya` | `8c14a42` | Ready (hikaya) |
+
+## متبقٍّ تشغيلي
+
+1. أسرار OAuth لكل عميل من `/admin#clients` على Vercel/الدومين.  
+2. CNAME: legal / work / cars / hikaya / ain / boilerplate / ahhha.  
+3. مراجعة `AUTH_SECRET` و`BHD_OAUTH_CLIENT_*` على كل منتج.

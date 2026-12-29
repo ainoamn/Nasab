@@ -104,7 +104,10 @@ export function createBhdCallbackHandler() {
       return c.redirect(loginErrorRedirect("ready"), 302);
     }
     if (error) {
-      return c.redirect(loginErrorRedirect("denied"), 302);
+      if (error === "ACCOUNT_SECURITY_HOLD" || error === "security_hold") {
+        return c.redirect(`${bhdIdentityIssuer()}/recover`, 302);
+      }
+      return c.redirect(loginErrorRedirect(error === "access_denied" ? "denied" : error.slice(0, 40)), 302);
     }
     if (!saved || !code || !state || saved.state !== state) {
       return c.redirect(loginErrorRedirect("state"), 302);

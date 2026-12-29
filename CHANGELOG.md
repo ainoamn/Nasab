@@ -4,6 +4,12 @@
 
 ---
 
+## 2026-12-29 — وثائق النسخ + نوافذ متعددة + جلسة 40 يوماً
+
+نُسخت وثائق الهوية حرفياً (`BHD-COPY-TO-PRODUCTS.md` والحماية وسياسة الجلسة وبقية ملفات الجدول). `identityFetch` يرسل Bearer النافذة من `window-session.ts`. جلسة المنتج 40 يوماً من `/api/bhd/runtime`. القفل الأمني يحوّل إلى `/recover`. التفاصيل: [`docs/notes/2026-12-29-copy-to-products-window-session.md`](./docs/notes/2026-12-29-copy-to-products-window-session.md).
+
+---
+
 ## 2026-10-20 — عزل الحساب بأسلوب جوجل (ACCOUNT-SWITCHER)
 
 التبديل: `POST /switch` ثم `start?returnTo=` لإعادة تحميل بيانات الحساب الجديد فقط — ممنوع `add=1`. الشارة بجانب البريد. `BhdSilentSso` يربط الرابط المباشر بالحساب النشط. `/login` بلا `add=1` وجلسة قائمة → مساحة العمل. الملف للنسخ: `docs/BHD-ACCOUNT-SWITCHER.md`.

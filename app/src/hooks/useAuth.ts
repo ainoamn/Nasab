@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router";
 import { LOGIN_PATH, bhdAdminEntryHref, bhdStartHref } from "@/const";
 import { addAccountUrl, applyAccountIsolation, switchWindowAccount } from "@/lib/identity/client";
+import { signOutThisWindow } from "@/lib/identity/window-session";
 import {
   fetchIdentityAccounts,
   logoutIdentityAccount,
@@ -70,6 +71,7 @@ export function useAuth(options?: UseAuthOptions) {
     }
     await utils.invalidate();
     const next = await logoutIdentityAccount(false);
+    signOutThisWindow();
     if (next.user) {
       /* حساب آخر بقي نشطاً على الهوية — اربط جلسة نَسَب به */
       applyAccountIsolation();
