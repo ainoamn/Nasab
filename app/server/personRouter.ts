@@ -7,10 +7,14 @@ import { persons, relationships, treeBranches, personLinks, trees, type Person, 
 import { insertReturningId, insertReturningIds, insertMany } from "./queries/insert-id";
 import {
   applyPublicPrivacy,
+  canEditPerson,
+  canViewPerson,
   filterPersonsForMember,
+  getMemberRole,
   getViewableTreeByShareToken,
   logChange,
   requireTreeRole,
+  sanitizeMemberTreeData,
 } from "./permissions";
 import { assertCanAddPerson } from "./planLimits";
 import { PERSON_PRIVACY, RELATIONSHIP_TYPES, UNNAMED_MOTHER_LABEL } from "@contracts/constants";
@@ -527,6 +531,56 @@ async function getTreeData(treeId: number) {
   return { people, rels, branches, personLinks: links, remotePeople };
 }
 
+async function filterRemotePeopleForViewer(
+  remotePeople: Array<Person & { linkId: number; forPersonId: number }>,
+  userId: number,
+) {
+  const db = getDb();
+  const visible: Array<Person & { linkId: number; forPersonId: number }> = [];
+  for (const remote of remotePeople) {
+    const remoteRole = await getMemberRole(userId, remote.treeId);
+    if (remoteRole) {
+      if (canViewPerson(remote, remoteRole, userId)) visible.push(remote);
+      continue;
+    }
+    const remoteTree = await db.query.trees.findFirst({
+      where: eq(trees.id, remote.treeId),
+    });
+    if (!remoteTree) continue;
+    if (remote.privacy !== "linked" && remote.privacy !== "public") continue;
+    const [shown] = applyPublicPrivacy([remote], remoteTree);
+    if (!shown) continue;
+    visible.push({
+      ...shown,
+      linkId: remote.linkId,
+      forPersonId: remote.forPersonId,
+    });
+  }
+  return visible;
+}
+
+async function requireEditablePerson(
+  userId: number,
+  treeId: number,
+  personId: number,
+) {
+  const role = await requireTreeRole(userId, treeId, "editor");
+  const db = getDb();
+  const person = await db.query.persons.findFirst({
+    where: and(eq(persons.id, personId), eq(persons.treeId, treeId)),
+  });
+  if (!person || person.deletedAt) {
+    throw new TRPCError({ code: "NOT_FOUND", message: "الشخص غير موجود" });
+  }
+  if (!canEditPerson(person, role, userId)) {
+    throw new TRPCError({
+      code: "FORBIDDEN",
+      message: "هذا السجل خاص ولا يمكنك تعديله",
+    });
+  }
+  return { role, person };
+}
+
 export const personRouter = createRouter({
   /** قائمة الأشخاص والعلاقات — للأعضاء (يرون كل شيء) */
   list: authedQuery
@@ -534,9 +588,13 @@ export const personRouter = createRouter({
     .query(async ({ ctx, input }) => {
       const role = await requireTreeRole(ctx.user.id, input.treeId, "viewer");
       const data = await getTreeData(input.treeId);
+      const sanitized = sanitizeMemberTreeData(data, role, ctx.user.id);
       return {
-        ...data,
-        people: filterPersonsForMember(data.people, role, ctx.user.id),
+        ...sanitized,
+        remotePeople: await filterRemotePeopleForViewer(
+          sanitized.remotePeople,
+          ctx.user.id,
+        ),
       };
     }),
 
@@ -550,10 +608,14 @@ export const personRouter = createRouter({
       );
       const data = await getTreeData(tree.id);
       if (role) {
+        const sanitized = sanitizeMemberTreeData(data, role, ctx.user!.id);
         return {
           tree: { ...tree, myRole: role },
-          ...data,
-          people: filterPersonsForMember(data.people, role, ctx.user!.id),
+          ...sanitized,
+          remotePeople: await filterRemotePeopleForViewer(
+            sanitized.remotePeople,
+            ctx.user!.id,
+          ),
         };
       }
       const visible = applyPublicPrivacy(data.people, tree);
@@ -807,15 +869,12 @@ export const personRouter = createRouter({
     )
     .mutation(async ({ ctx, input }) => {
       const db = getDb();
-      await requireTreeRole(ctx.user.id, input.treeId, "editor");
       const { id, treeId, motherId, fatherId, twinOfPersonId, ...fields } = input;
-
-      const existing = await db.query.persons.findFirst({
-        where: and(eq(persons.id, id), eq(persons.treeId, treeId)),
-      });
-      if (!existing || existing.deletedAt) {
-        throw new TRPCError({ code: "NOT_FOUND", message: "الشخص غير موجود" });
-      }
+      const { person: existing } = await requireEditablePerson(
+        ctx.user.id,
+        treeId,
+        id,
+      );
 
       const clean: Record<string, unknown> = {};
       for (const [k, v] of Object.entries(fields)) {
@@ -953,7 +1012,8 @@ export const personRouter = createRouter({
     )
     .mutation(async ({ ctx, input }) => {
       const db = getDb();
-      await requireTreeRole(ctx.user.id, input.treeId, "editor");
+      await requireEditablePerson(ctx.user.id, input.treeId, input.personId);
+      await requireEditablePerson(ctx.user.id, input.treeId, input.twinOfPersonId);
       const allPeople = await db
         .select()
         .from(persons)
@@ -993,7 +1053,7 @@ export const personRouter = createRouter({
     )
     .mutation(async ({ ctx, input }) => {
       const db = getDb();
-      await requireTreeRole(ctx.user.id, input.treeId, "editor");
+      await requireEditablePerson(ctx.user.id, input.treeId, input.personId);
       await clearTwinGroup(db, input.treeId, input.personId);
       await logChange({
         treeId: input.treeId,
@@ -1042,11 +1102,11 @@ export const personRouter = createRouter({
     )
     .mutation(async ({ ctx, input }) => {
       const db = getDb();
-      await requireTreeRole(ctx.user.id, input.treeId, "editor");
-      const person = await db.query.persons.findFirst({
-        where: and(eq(persons.id, input.id), eq(persons.treeId, input.treeId)),
-      });
-      if (!person) throw new TRPCError({ code: "NOT_FOUND" });
+      const { person } = await requireEditablePerson(
+        ctx.user.id,
+        input.treeId,
+        input.id,
+      );
       await db
         .update(persons)
         .set({ deletedAt: new Date() })
@@ -1827,15 +1887,25 @@ export const personRouter = createRouter({
       }),
     )
     .query(async ({ ctx, input }) => {
-      await requireTreeRole(ctx.user.id, input.treeId, "viewer");
+      const role = await requireTreeRole(ctx.user.id, input.treeId, "viewer");
       const db = getDb();
-      return searchSimilarPersons(
+      const matches = await searchSimilarPersons(
         db,
         input.treeId,
         input.givenName,
         input.fatherName,
         input.excludeId,
       );
+      const people = (await db
+        .select()
+        .from(persons)
+        .where(
+          and(eq(persons.treeId, input.treeId), isNull(persons.deletedAt)),
+        )) as Person[];
+      const visible = new Set(
+        filterPersonsForMember(people, role, ctx.user.id).map((p) => p.id),
+      );
+      return matches.filter((m) => visible.has(m.personId));
     }),
 
   /** لا ينشئ روابط تلقائياً — الربط يتم يدوياً عند الإضافة/التعديل فقط */
@@ -1902,8 +1972,12 @@ export const personRouter = createRouter({
     )
     .mutation(async ({ ctx, input }) => {
       const db = getDb();
-      await requireTreeRole(ctx.user.id, input.treeId, "editor");
-      await requireTreeRole(ctx.user.id, input.remoteTreeId, "viewer");
+      await requireEditablePerson(ctx.user.id, input.treeId, input.localPersonId);
+      const remoteRole = await requireTreeRole(
+        ctx.user.id,
+        input.remoteTreeId,
+        "viewer",
+      );
 
       const local = await db.query.persons.findFirst({
         where: and(
@@ -1919,6 +1993,12 @@ export const personRouter = createRouter({
       });
       if (!local || !remote) {
         throw new TRPCError({ code: "NOT_FOUND", message: "الشخص غير موجود" });
+      }
+      if (!canViewPerson(remote, remoteRole, ctx.user.id)) {
+        throw new TRPCError({
+          code: "FORBIDDEN",
+          message: "هذا السجل غير ظاهر لك في الشجرة الأخرى",
+        });
       }
 
       await db.insert(personLinks).values({

@@ -1,18 +1,27 @@
 import * as jose from "jose";
+import { Session } from "@contracts/constants";
 import { env } from "../lib/env";
 import type { SessionPayload } from "./types";
 
 const JWT_ALG = "HS256";
-const SESSION_TTL = "40d";
+
+export function sessionMaxAgeSec(overrideSec?: number): number {
+  if (typeof overrideSec === "number" && overrideSec > 0) {
+    return Math.floor(overrideSec);
+  }
+  return Math.floor(Session.maxAgeMs / 1000);
+}
 
 export async function signSessionToken(
   payload: SessionPayload,
+  maxAgeSec?: number,
 ): Promise<string> {
   const secret = new TextEncoder().encode(env.appSecret);
+  const ttl = sessionMaxAgeSec(maxAgeSec);
   return new jose.SignJWT({ ...payload })
     .setProtectedHeader({ alg: JWT_ALG })
     .setIssuedAt()
-    .setExpirationTime(SESSION_TTL)
+    .setExpirationTime(`${ttl}s`)
     .sign(secret);
 }
 

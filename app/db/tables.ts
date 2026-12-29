@@ -40,6 +40,8 @@ export const coupons = active.coupons;
 export const couponRedemptions = active.couponRedemptions;
 export const adminAuditLogs = active.adminAuditLogs;
 export const platformSettings = active.platformSettings;
+export const personDocuments = active.personDocuments;
+export const rateLimitBuckets = active.rateLimitBuckets;
 
 export type User = typeof users.$inferSelect;
 export type InsertUser = typeof users.$inferInsert;

@@ -28,6 +28,7 @@ import { fulfillInvoice } from "./payments/fulfillment";
 import { logAdminAction } from "./lib/admin-audit";
 import { getClientIp } from "./lib/client-ip";
 import { encryptGatewayConfig, decryptGatewayConfig } from "./lib/crypto";
+import { maskGatewayConfig } from "./lib/mask-gateway-config";
 import { parseGatewayConfig } from "./payments/gatewayConfig";
 import { incrementSessionVersion } from "./queries/users";
 import {
@@ -727,10 +728,11 @@ export const adminRouter = createRouter({
       .select()
       .from(paymentGateways)
       .orderBy(paymentGateways.sortOrder);
-    return rows.map((g) => ({
-      ...g,
-      config: decryptGatewayConfig(parseGatewayConfig(g.configJson)),
-    }));
+    return rows.map((g) => {
+      const decrypted = decryptGatewayConfig(parseGatewayConfig(g.configJson));
+      const masked = maskGatewayConfig(decrypted);
+      return { ...g, config: masked.config, secretsSet: masked.secretsSet };
+    });
   }),
 
   updatePaymentGateway: adminQuery
@@ -801,10 +803,9 @@ export const adminRouter = createRouter({
       if (!row) {
         throw new TRPCError({ code: "NOT_FOUND", message: "بوابة الدفع غير موجودة" });
       }
-      return {
-        ...row,
-        config: decryptGatewayConfig(parseGatewayConfig(row.configJson)),
-      };
+      const decrypted = decryptGatewayConfig(parseGatewayConfig(row.configJson));
+      const masked = maskGatewayConfig(decrypted);
+      return { ...row, config: masked.config, secretsSet: masked.secretsSet };
     }),
 
   listCoupons: adminQuery.query(async () => {

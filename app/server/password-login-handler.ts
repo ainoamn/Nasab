@@ -96,7 +96,7 @@ export async function passwordLoginHandler(c: Context) {
   }
 
   const ip = getClientIp(c.req.raw.headers);
-  const rl = rateLimit({
+  const rl = await rateLimit({
     key: clientRateKey("login-local", ip),
     limit: 10,
     windowMs: 15 * 60 * 1000,

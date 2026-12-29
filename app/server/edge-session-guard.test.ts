@@ -10,10 +10,11 @@ const src = readFileSync(
 
 describe("edge session guard source", () => {
   it("protects workspace paths and skips public ones", () => {
-    expect(src).toContain("/(app|dashboard|account|checkout|admin|trees)");
+    expect(src).toContain("/(app|dashboard|account|checkout|admin|trees|setup)");
     expect(src).toContain("/share/");
     expect(src).toContain("/invite/");
     expect(src).toContain("kimi_sid");
+    expect(src).toContain("verifyProductJwt");
     expect(src).toContain("/api/auth/bhd/start");
     expect(src).toContain("307");
   });

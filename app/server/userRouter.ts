@@ -3,7 +3,19 @@ import { TRPCError } from "@trpc/server";
 import { and, desc, eq } from "drizzle-orm";
 import { createRouter, authedQuery } from "./middleware";
 import { getDb } from "./queries/connection";
-import { invoices, users } from "@db/tables";
+import {
+  changeLogs,
+  invoices,
+  personDocuments,
+  personLinks,
+  persons,
+  relationships,
+  treeBranches,
+  treeMembers,
+  trees,
+  users,
+} from "@db/tables";
+import { incrementSessionVersion } from "./queries/users";
 import { SUBSCRIPTION_PLANS } from "@contracts/constants";
 import { getOwnerUsage } from "./planLimits";
 import {
@@ -211,5 +223,104 @@ export const userRouter = createRouter({
         .where(eq(users.id, ctx.user.id));
 
       return { ok: true, referrerName: referrer.name };
+    }),
+
+  exportData: authedQuery.query(async ({ ctx }) => {
+    const db = getDb();
+    const user = await db
+      .select()
+      .from(users)
+      .where(eq(users.id, ctx.user.id))
+      .then((r) => r[0]);
+    if (!user) throw new TRPCError({ code: "NOT_FOUND" });
+    const owned = await db
+      .select()
+      .from(trees)
+      .where(eq(trees.ownerId, ctx.user.id));
+    const treeExports: Array<{
+      tree: (typeof owned)[number];
+      people: unknown[];
+      relationships: unknown[];
+      documents: unknown[];
+    }> = [];
+    for (const tree of owned) {
+      const people = await db
+        .select()
+        .from(persons)
+        .where(eq(persons.treeId, tree.id));
+      const rels = await db
+        .select()
+        .from(relationships)
+        .where(eq(relationships.treeId, tree.id));
+      const documents = await db
+        .select()
+        .from(personDocuments)
+        .where(eq(personDocuments.treeId, tree.id));
+      treeExports.push({ tree, people, relationships: rels, documents });
+    }
+    const memberships = await db
+      .select()
+      .from(treeMembers)
+      .where(eq(treeMembers.userId, ctx.user.id));
+    const myInvoices = await db
+      .select()
+      .from(invoices)
+      .where(eq(invoices.userId, ctx.user.id));
+    return {
+      exportedAt: new Date().toISOString(),
+      profile: pickProfile(user),
+      memberships,
+      invoices: myInvoices,
+      trees: treeExports,
+    };
+  }),
+
+  deleteAccount: authedQuery
+    .input(z.object({ confirmEmail: z.string().email() }))
+    .mutation(async ({ ctx, input }) => {
+      const db = getDb();
+      const email = (ctx.user.email ?? "").trim().toLowerCase();
+      if (!email || email !== input.confirmEmail.trim().toLowerCase()) {
+        throw new TRPCError({
+          code: "BAD_REQUEST",
+          message: "اكتب بريد حسابك لتأكيد الحذف",
+        });
+      }
+      const owned = await db
+        .select({ id: trees.id })
+        .from(trees)
+        .where(eq(trees.ownerId, ctx.user.id));
+      for (const tree of owned) {
+        await db.delete(personDocuments).where(eq(personDocuments.treeId, tree.id));
+        await db.delete(personLinks).where(eq(personLinks.treeId, tree.id));
+        await db.delete(relationships).where(eq(relationships.treeId, tree.id));
+        await db.delete(persons).where(eq(persons.treeId, tree.id));
+        await db.delete(treeBranches).where(eq(treeBranches.treeId, tree.id));
+        await db.delete(changeLogs).where(eq(changeLogs.treeId, tree.id));
+        await db.delete(treeMembers).where(eq(treeMembers.treeId, tree.id));
+        await db.delete(trees).where(eq(trees.id, tree.id));
+      }
+      await db.delete(treeMembers).where(eq(treeMembers.userId, ctx.user.id));
+      await incrementSessionVersion(ctx.user.id);
+      await db
+        .update(users)
+        .set({
+          name: "حساب محذوف",
+          email: null,
+          avatar: null,
+          phone: null,
+          addressLine1: null,
+          addressLine2: null,
+          city: null,
+          billingEmail: null,
+          username: null,
+          plan: "free",
+          planExpiresAt: null,
+          isBanned: true,
+          banReason: "حذف الحساب بناءً على طلب صاحبه",
+          bannedAt: new Date(),
+        })
+        .where(eq(users.id, ctx.user.id));
+      return { ok: true };
     }),
 });

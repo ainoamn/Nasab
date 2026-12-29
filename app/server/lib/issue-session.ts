@@ -1,4 +1,5 @@
 import { signSessionToken } from "../kimi/session";
+import { identitySessionMaxAgeSecCached } from "./bhd-runtime";
 import { getUserSessionVersion } from "../queries/users";
 
 export async function issueSessionForUser(
@@ -7,5 +8,8 @@ export async function issueSessionForUser(
   clientId: string,
 ) {
   const sessionVersion = await getUserSessionVersion(userId);
-  return signSessionToken({ unionId, clientId, sessionVersion });
+  return signSessionToken(
+    { unionId, clientId, sessionVersion },
+    identitySessionMaxAgeSecCached(),
+  );
 }

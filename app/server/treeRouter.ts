@@ -8,7 +8,7 @@ import { insertReturningId } from "./queries/insert-id";
 import { logChange, requireTreeRole, getMemberRole, ensureTreeShareToken } from "./permissions";
 import { generateShareToken } from "./lib/share-token";
 import { TREE_VISIBILITY, FEMALE_DISPLAY, TREE_STATUS } from "@contracts/constants";
-import { assertCanCreateTree } from "./planLimits";
+import { assertCanCreateTree, assertCanPrintTree } from "./planLimits";
 
 const treeInput = z.object({
   name: z.string().min(1, "اسم الشجرة مطلوب").max(255),
@@ -41,6 +41,10 @@ export const treeRouter = createRouter({
           status: t.status ?? "active",
           myRole: roleByTree.get(t.id) ?? "viewer",
           personCount: count.length,
+          shareToken:
+            roleByTree.get(t.id) === "owner" || roleByTree.get(t.id) === "admin"
+              ? t.shareToken
+              : null,
         };
       }),
     );
@@ -95,8 +99,37 @@ export const treeRouter = createRouter({
           message: "هذه الشجرة مؤرشفة",
         });
       }
-      const shareToken = await ensureTreeShareToken(input.id);
+      const canShare = role === "owner" || role === "admin";
+      const shareToken = canShare ? await ensureTreeShareToken(input.id) : null;
       return { ...tree, status, myRole: role, shareToken };
+    }),
+
+  printAccess: authedQuery
+    .input(z.object({ id: z.number().int().positive() }))
+    .query(async ({ ctx, input }) => {
+      await requireTreeRole(ctx.user.id, input.id, "viewer");
+      try {
+        await assertCanPrintTree(input.id);
+        return { allowed: true as const };
+      } catch {
+        return { allowed: false as const };
+      }
+    }),
+
+  rotateShareToken: authedQuery
+    .input(z.object({ id: z.number().int().positive() }))
+    .mutation(async ({ ctx, input }) => {
+      await requireTreeRole(ctx.user.id, input.id, "admin");
+      const db = getDb();
+      const shareToken = generateShareToken();
+      await db.update(trees).set({ shareToken }).where(eq(trees.id, input.id));
+      await logChange({
+        treeId: input.id,
+        userId: ctx.user.id,
+        action: "rotate_share",
+        details: "دوّر رابط المشاركة",
+      });
+      return { shareToken };
     }),
 
   update: authedQuery

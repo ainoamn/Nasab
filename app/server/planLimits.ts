@@ -56,14 +56,40 @@ export async function getPlanLimits(slug: SubscriptionPlan): Promise<PlanLimits>
 export async function getUserPlanLimits(userId: number): Promise<PlanLimits> {
   const db = getDb();
   const user = await db
-    .select({ plan: users.plan })
+    .select({ plan: users.plan, planExpiresAt: users.planExpiresAt })
     .from(users)
     .where(eq(users.id, userId))
     .then((r) => r[0]);
   if (!user) {
     throw new TRPCError({ code: "NOT_FOUND", message: "المستخدم غير موجود" });
   }
-  return getPlanLimits((user.plan ?? "free") as SubscriptionPlan);
+  const expired =
+    Boolean(user.planExpiresAt) &&
+    user.planExpiresAt!.getTime() <= Date.now() &&
+    (user.plan ?? "free") !== "free";
+  return getPlanLimits(
+    (expired ? "free" : (user.plan ?? "free")) as SubscriptionPlan,
+  );
+}
+
+export async function assertCanPrintTree(treeId: number) {
+  const db = getDb();
+  const tree = await db
+    .select({ ownerId: trees.ownerId })
+    .from(trees)
+    .where(eq(trees.id, treeId))
+    .then((r) => r[0]);
+  if (!tree) {
+    throw new TRPCError({ code: "NOT_FOUND", message: "الشجرة غير موجودة" });
+  }
+  const limits = await getUserPlanLimits(tree.ownerId);
+  if (!limits.includesPrint) {
+    throw new TRPCError({
+      code: "FORBIDDEN",
+      message: "استوديو الطباعة متاح لخطة تشمل الطباعة",
+    });
+  }
+  return limits;
 }
 
 async function countOwnedTrees(userId: number): Promise<number> {

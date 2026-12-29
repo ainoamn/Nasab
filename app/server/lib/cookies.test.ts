@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { getSessionCookieOptions } from "./cookies";
 
 describe("getSessionCookieOptions", () => {
-  it("uses Secure + SameSite=None in production on a real host", () => {
+  it("uses Secure + SameSite=Lax in production on a real host", () => {
     const prev = process.env.NODE_ENV;
     process.env.NODE_ENV = "production";
     try {
@@ -10,7 +10,7 @@ describe("getSessionCookieOptions", () => {
         new Headers({ host: "nasab.example.com" }),
       );
       expect(opts.secure).toBe(true);
-      expect(opts.sameSite).toBe("None");
+      expect(opts.sameSite).toBe("Lax");
       expect(opts.httpOnly).toBe(true);
     } finally {
       process.env.NODE_ENV = prev;

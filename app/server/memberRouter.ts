@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { and, eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import { TRPCError } from "@trpc/server";
 import { randomBytes } from "crypto";
 import { createRouter, authedQuery, publicQuery } from "./middleware";
@@ -30,7 +30,14 @@ export const memberRouter = createRouter({
         .from(treeMembers)
         .innerJoin(users, eq(treeMembers.userId, users.id))
         .where(eq(treeMembers.treeId, input.treeId));
-      return { members: rows, myRole };
+      const canSeeEmail = myRole === "owner" || myRole === "admin";
+      return {
+        members: rows.map((row) => ({
+          ...row,
+          userEmail: canSeeEmail ? row.userEmail : null,
+        })),
+        myRole,
+      };
     }),
 
   /** إنشاء دعوة برابط سري */
@@ -39,12 +46,13 @@ export const memberRouter = createRouter({
       z.object({
         treeId: z.number().int().positive(),
         role: z.enum(INVITE_ROLES),
+        email: z.string().email("البريد مطلوب لربط الدعوة").max(320),
         expiresInDays: z.number().int().min(1).max(90).default(30),
       }),
     )
     .mutation(async ({ ctx, input }) => {
       const ip = getClientIp(ctx.req.headers);
-      const rl = rateLimit({
+      const rl = await rateLimit({
         key: clientRateKey("create-invite", ip ?? String(ctx.user.id)),
         limit: 20,
         windowMs: 60 * 60 * 1000,
@@ -65,6 +73,7 @@ export const memberRouter = createRouter({
         treeId: input.treeId,
         token,
         role: input.role,
+        email: input.email.trim().toLowerCase(),
         createdById: ctx.user.id,
         expiresAt,
       });
@@ -127,6 +136,7 @@ export const memberRouter = createRouter({
         tribe: tree?.tribe ?? null,
         role: invite.role,
         expiresAt: invite.expiresAt,
+        emailBound: Boolean(invite.email),
       };
     }),
 
@@ -135,7 +145,7 @@ export const memberRouter = createRouter({
     .input(z.object({ token: z.string().min(10).max(64) }))
     .mutation(async ({ ctx, input }) => {
       const ip = getClientIp(ctx.req.headers);
-      const rl = rateLimit({
+      const rl = await rateLimit({
         key: clientRateKey("accept-invite", ip ?? String(ctx.user.id)),
         limit: 30,
         windowMs: 60 * 60 * 1000,
@@ -182,6 +192,28 @@ export const memberRouter = createRouter({
         });
       }
 
+      if (invite.email) {
+        const mine = (ctx.user.email ?? "").trim().toLowerCase();
+        if (!mine || mine !== invite.email.trim().toLowerCase()) {
+          throw new TRPCError({
+            code: "FORBIDDEN",
+            message: "هذه الدعوة مربوطة ببريد آخر",
+          });
+        }
+      }
+
+      const claimed = await db
+        .update(invites)
+        .set({ acceptedById: ctx.user.id, acceptedAt: new Date() })
+        .where(and(eq(invites.id, invite.id), isNull(invites.acceptedAt)))
+        .returning();
+      if (!claimed.length) {
+        throw new TRPCError({
+          code: "NOT_FOUND",
+          message: "هذه الدعوة غير صالحة أو منتهية",
+        });
+      }
+
       const existingRole = await getMemberRole(ctx.user.id, invite.treeId);
       if (!existingRole) {
         await db.insert(treeMembers).values({
@@ -191,10 +223,6 @@ export const memberRouter = createRouter({
           invitedById: invite.createdById,
         });
       }
-      await db
-        .update(invites)
-        .set({ acceptedById: ctx.user.id, acceptedAt: new Date() })
-        .where(eq(invites.id, invite.id));
       await logChange({
         treeId: invite.treeId,
         userId: ctx.user.id,

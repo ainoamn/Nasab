@@ -15,6 +15,7 @@ import { issueSessionForUser } from "./lib/issue-session";
 import { rateLimit, clientRateKey } from "./lib/rate-limit";
 import { passwordLoginUnionId } from "./lib/password-login";
 import { isBhdIdentityReady } from "./lib/bhd-identity";
+import { toPublicUser } from "./lib/public-user";
 import { bhdEndSessionUrlForOrigin } from "./bhd/auth";
 import { getRequestOrigin } from "./lib/request-origin";
 
@@ -28,7 +29,7 @@ export const authRouter = createRouter({
     passwordLogin: env.passwordLoginEnabled && !isBhdIdentityReady(),
     bhdSsoEnabled: isBhdIdentityReady(),
   })),
-  me: authedQuery.query(({ ctx }) => ctx.user),
+  me: authedQuery.query(({ ctx }) => toPublicUser(ctx.user)),
   loginLocal: publicQuery
     .input(
       z.object({
@@ -59,7 +60,7 @@ export const authRouter = createRouter({
       }
 
       const ip = getClientIp(ctx.req.headers);
-      const rl = rateLimit({
+      const rl = await rateLimit({
         key: clientRateKey("login-local", ip),
         limit: 10,
         windowMs: 15 * 60 * 1000,

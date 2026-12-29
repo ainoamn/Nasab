@@ -53,6 +53,7 @@ export default function TreeMembers() {
   const { liveBuild, mainSha, buildBehind, dbConfigured } = useBuildBehind();
 
   const [inviteRole, setInviteRole] = useState<InviteRole>("editor");
+  const [inviteEmail, setInviteEmail] = useState("");
   const [expiresDays, setExpiresDays] = useState("30");
   const [lastLink, setLastLink] = useState("");
   const [removeTarget, setRemoveTarget] = useState<number | null>(null);
@@ -173,6 +174,16 @@ export default function TreeMembers() {
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div className="space-y-2 sm:col-span-3">
+                  <Label>{t("members.email")}</Label>
+                  <Input
+                    type="email"
+                    value={inviteEmail}
+                    onChange={(e) => setInviteEmail(e.target.value)}
+                    placeholder={t("members.emailPh")}
+                    dir="ltr"
+                  />
+                </div>
                 <div className="space-y-2">
                   <Label>{t("members.role")}</Label>
                   <Select value={inviteRole} onValueChange={(v) => setInviteRole(v as InviteRole)}>
@@ -191,11 +202,12 @@ export default function TreeMembers() {
                 <div className="flex items-end">
                   <Button
                     className="w-full gap-2"
-                    disabled={createInviteMut.isPending}
+                    disabled={createInviteMut.isPending || !inviteEmail.trim()}
                     onClick={() =>
                       createInviteMut.mutate({
                         treeId,
                         role: inviteRole,
+                        email: inviteEmail.trim(),
                         expiresInDays: parseInt(expiresDays, 10) || 30,
                       })
                     }
@@ -244,7 +256,9 @@ export default function TreeMembers() {
                     {m.userName ?? t("user")}
                     {m.role === "owner" && <Crown className="h-4 w-4 text-amber-500" />}
                   </p>
-                  <p className="text-xs text-muted-foreground truncate">{m.userEmail}</p>
+                  {m.userEmail ? (
+                    <p className="text-xs text-muted-foreground truncate">{m.userEmail}</p>
+                  ) : null}
                 </div>
                 {canAdmin && m.role !== "owner" ? (
                   <div className="flex items-center gap-2">

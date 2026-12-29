@@ -10,6 +10,7 @@ import PedigreeView from "@/components/tree/PedigreeView";
 import FanChartView from "@/components/tree/FanChartView";
 import TreeHomeBanner from "@/components/tree/TreeHomeBanner";
 import ChartPersonSearch from "@/components/tree/ChartPersonSearch";
+import DocumentsDialog from "@/components/tree/DocumentsDialog";
 import PhotosGallery from "@/components/tree/PhotosGallery";
 import EventsStrip from "@/components/tree/EventsStrip";
 import TodayEventsBanner from "@/components/tree/TodayEventsBanner";
@@ -239,6 +240,7 @@ import {
   Contact,
   MessageCircle,
   QrCode,
+  ScrollText,
 } from "lucide-react";
 import { toast } from "sonner";
 import { findSpouseRel } from "@/lib/spouseMeta";
@@ -267,6 +269,7 @@ export default function TreeWorkspace() {
   const [linkAnchor, setLinkAnchor] = useState<Person | null>(null);
   const [importOpen, setImportOpen] = useState(false);
   const [gedcomImportOpen, setGedcomImportOpen] = useState(false);
+  const [documentsOpen, setDocumentsOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [search, setSearch] = useState("");
@@ -715,6 +718,15 @@ export default function TreeWorkspace() {
   const canAdmin = myRole === "owner" || myRole === "admin";
 
   const ensureLineageMut = trpc.person.ensurePersonLineage.useMutation({
+    onError: (e) => toast.error(e.message),
+  });
+  const rotateShareMut = trpc.tree.rotateShareToken.useMutation({
+    onSuccess: async (res) => {
+      await utils.tree.get.invalidate({ id: treeId });
+      const url = `${window.location.origin}/share/${res.shareToken}`;
+      void navigator.clipboard.writeText(url).catch(() => undefined);
+      toast.success(t("tree.rotateLinkDone"));
+    },
     onError: (e) => toast.error(e.message),
   });
 
@@ -1466,6 +1478,17 @@ export default function TreeWorkspace() {
               <Button
                 size="sm"
                 variant="outline"
+                className="gap-2"
+                title={t("tree.documents")}
+                aria-label={t("tree.documents")}
+                onClick={() => setDocumentsOpen(true)}
+              >
+                <ScrollText className="h-4 w-4" />
+                <span className="hidden sm:inline">{t("tree.documents")}</span>
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
                 asChild
                 className="gap-2"
                 title={t("tree.print")}
@@ -1527,7 +1550,7 @@ export default function TreeWorkspace() {
                   <span className="hidden md:inline">{t("tree.settings")}</span>
                 </Button>
               )}
-              {tree.visibility !== "private" && (
+              {tree.visibility !== "private" && shareUrl && (
                 <Button
                   size="sm"
                   variant="ghost"
@@ -1541,6 +1564,19 @@ export default function TreeWorkspace() {
                 >
                   <Share2 className="h-4 w-4" />
                   <span className="hidden lg:inline">{t("tree.copyLink")}</span>
+                </Button>
+              )}
+              {canAdmin && tree.visibility !== "private" && (
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  className="gap-2"
+                  title={t("tree.rotateLink")}
+                  aria-label={t("tree.rotateLink")}
+                  onClick={() => rotateShareMut.mutate({ id: treeId })}
+                >
+                  <Share2 className="h-4 w-4" />
+                  <span className="hidden lg:inline">{t("tree.rotateLink")}</span>
                 </Button>
               )}
             </div>
@@ -2618,6 +2654,12 @@ export default function TreeWorkspace() {
         treeId={treeId}
         open={gedcomImportOpen}
         onOpenChange={setGedcomImportOpen}
+      />
+      <DocumentsDialog
+        treeId={treeId}
+        open={documentsOpen}
+        onOpenChange={setDocumentsOpen}
+        canEdit={canWrite}
       />
       <ShortcutsDialog open={shortcutsOpen} onOpenChange={setShortcutsOpen} />
       <SpouseDatesDialog

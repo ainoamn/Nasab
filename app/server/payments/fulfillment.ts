@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { getDb } from "../queries/connection";
 import { invoices } from "@db/tables";
 import type { SubscriptionPlan } from "@contracts/constants";
@@ -45,14 +45,25 @@ export async function fulfillInvoice(
           discountApplied: 0,
         });
 
-  await db
+  const claimed = await db
     .update(invoices)
     .set({
       status: "paid",
       paidAt: new Date(),
       ...(opts?.externalId ? { externalPaymentId: opts.externalId } : {}),
     })
-    .where(eq(invoices.id, invoiceId));
+    .where(and(eq(invoices.id, invoiceId), eq(invoices.status, "pending")))
+    .returning();
+
+  if (!claimed.length) {
+    const latest = await db
+      .select()
+      .from(invoices)
+      .where(eq(invoices.id, invoiceId))
+      .then((r) => r[0]);
+    if (latest?.status === "paid") return { ok: true, alreadyPaid: true };
+    return { ok: false };
+  }
 
   if (metadata.couponId && metadata.discountApplied > 0) {
     await redeemCoupon(metadata.couponId, invoice.userId, metadata.discountApplied);

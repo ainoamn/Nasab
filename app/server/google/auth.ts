@@ -27,7 +27,7 @@ function googleRedirectUri(origin: string) {
 }
 
 export function createGoogleAuthHandler() {
-  return (c: Context) => {
+  return async (c: Context) => {
     if (!isGoogleAuthEnabled()) {
       return c.json(
         { error: "google_disabled", message: "استخدم حساب BHD الموحّد" },
@@ -36,7 +36,7 @@ export function createGoogleAuthHandler() {
     }
 
     const ip = getClientIp(c.req.raw.headers);
-    const rl = rateLimit({ key: clientRateKey("oauth-google", ip), limit: 30, windowMs: 60_000 });
+    const rl = await rateLimit({ key: clientRateKey("oauth-google", ip), limit: 30, windowMs: 60_000 });
     if (!rl.ok) return c.json({ error: "Too many requests" }, 429);
 
     const origin = getRequestOrigin(c.req.raw.headers, c.req.url);
@@ -150,7 +150,7 @@ export async function loginWithGoogleIdToken(
   }
 
   const ip = getClientIp(c.req.raw.headers);
-  const rl = rateLimit({
+  const rl = await rateLimit({
     key: clientRateKey("oauth-google-id", ip),
     limit: 30,
     windowMs: 60_000,

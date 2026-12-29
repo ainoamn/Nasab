@@ -53,7 +53,7 @@ const DEFAULT_PLANS: Array<{
     maxPersonsTotal: null,
     // الأسعار بالبيسة (1 ر.ع. = 1000) — قابلة للتعديل من لوحة المشرف
     priceYearly: 9900,
-    includesPrint: false,
+    includesPrint: true,
     requiresPayment: true,
     sortOrder: 1,
   },
@@ -146,6 +146,11 @@ export async function ensurePlatformDefaults() {
         // Concurrent cold starts on Vercel may race on unique slug.
         console.warn("[nasab] plan seed skipped:", plan.slug, err);
       }
+    } else if (plan.slug === "plus" && !existing.includesPrint) {
+      await db
+        .update(subscriptionPlans)
+        .set({ includesPrint: true })
+        .where(eq(subscriptionPlans.slug, "plus"));
     } else if (
       (plan.slug === "plus" || plan.slug === "print") &&
       existing.priceYearly === 0 &&

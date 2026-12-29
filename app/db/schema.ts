@@ -220,6 +220,7 @@ export const invites = mysqlTable(
     treeId: bigint("treeId", { mode: "number", unsigned: true }).notNull(),
     token: varchar("token", { length: 64 }).notNull().unique(),
     role: mysqlEnum("role", ["admin", "editor", "viewer"]).notNull(),
+    email: varchar("email", { length: 320 }),
     createdById: bigint("createdById", {
       mode: "number",
       unsigned: true,
@@ -454,12 +455,53 @@ export const coupons = mysqlTable(
 export type Coupon = typeof coupons.$inferSelect;
 export type InsertCoupon = typeof coupons.$inferInsert;
 
-export const couponRedemptions = mysqlTable("coupon_redemptions", {
-  id: serial("id").primaryKey(),
-  couponId: bigint("couponId", { mode: "number", unsigned: true }).notNull(),
-  userId: bigint("userId", { mode: "number", unsigned: true }).notNull(),
-  discountApplied: int("discountApplied").notNull(),
-  createdAt: timestamp("createdAt").defaultNow().notNull(),
+export const couponRedemptions = mysqlTable(
+  "coupon_redemptions",
+  {
+    id: serial("id").primaryKey(),
+    couponId: bigint("couponId", { mode: "number", unsigned: true }).notNull(),
+    userId: bigint("userId", { mode: "number", unsigned: true }).notNull(),
+    discountApplied: int("discountApplied").notNull(),
+    createdAt: timestamp("createdAt").defaultNow().notNull(),
+  },
+  (table) => ({
+    uniq: uniqueIndex("coupon_redemptions_coupon_user_idx").on(
+      table.couponId,
+      table.userId,
+    ),
+  }),
+);
+
+export const personDocuments = mysqlTable(
+  "person_documents",
+  {
+    id: serial("id").primaryKey(),
+    treeId: bigint("treeId", { mode: "number", unsigned: true }).notNull(),
+    personId: bigint("personId", { mode: "number", unsigned: true }),
+    createdById: bigint("createdById", {
+      mode: "number",
+      unsigned: true,
+    }).notNull(),
+    title: varchar("title", { length: 255 }).notNull(),
+    notes: text("notes"),
+    privacy: mysqlEnum("privacy", ["private", "family", "linked", "public"])
+      .default("family")
+      .notNull(),
+    createdAt: timestamp("createdAt").defaultNow().notNull(),
+    updatedAt: timestamp("updatedAt")
+      .defaultNow()
+      .notNull()
+      .$onUpdate(() => new Date()),
+  },
+  (table) => ({
+    treeIdx: index("person_documents_tree_idx").on(table.treeId),
+  }),
+);
+
+export const rateLimitBuckets = mysqlTable("rate_limit_buckets", {
+  key: varchar("key", { length: 191 }).primaryKey(),
+  count: int("count").notNull(),
+  resetAt: timestamp("resetAt").notNull(),
 });
 
 export const adminAuditLogs = mysqlTable(

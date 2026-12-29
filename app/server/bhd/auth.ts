@@ -48,13 +48,13 @@ function loginErrorRedirect(reason?: string) {
 }
 
 export function createBhdStartHandler() {
-  return (c: Context) => {
+  return async (c: Context) => {
     if (!isBhdIdentityReady()) {
       return c.redirect(loginErrorRedirect(), 302);
     }
 
     const ip = getClientIp(c.req.raw.headers);
-    const rl = rateLimit({
+    const rl = await rateLimit({
       key: clientRateKey("oauth-bhd", ip),
       limit: 10,
       windowMs: 60_000,
@@ -217,14 +217,15 @@ export function createBhdLogoutHandler() {
     if (!isBhdIdentityReady()) {
       return c.redirect("/login", 302);
     }
-    return c.redirect(
-      bhdEndSessionUrl({
-        issuer: bhdIdentityIssuer(),
-        clientId: bhdOauthClientId(),
-        postLogoutRedirectUri: bhdPostLogoutRedirectUri(origin),
-      }),
-      302,
-    );
+    const dest = bhdEndSessionUrl({
+      issuer: bhdIdentityIssuer(),
+      clientId: bhdOauthClientId(),
+      postLogoutRedirectUri: bhdPostLogoutRedirectUri(origin),
+    });
+    if (c.req.method === "POST") {
+      return c.json({ ok: true, endSessionUrl: dest });
+    }
+    return c.redirect(dest, 302);
   };
 }
 
@@ -290,9 +291,12 @@ export function createBhdRebindHandler() {
       token = typeof json.token === "string" ? json.token.trim() : "";
       returnTo = isSafeReturnTo(json.returnTo) ? json.returnTo! : defaultReturnTo();
     } else if (c.req.method === "POST") {
-      const form = await c.req.parseBody().catch(() => ({}));
-      token = String(form?.token || "").trim();
-      const rawReturn = String(form?.returnTo || "");
+      const form = (await c.req.parseBody().catch(() => ({}))) as Record<
+        string,
+        string | File
+      >;
+      token = String(form.token || "").trim();
+      const rawReturn = String(form.returnTo || "");
       returnTo = isSafeReturnTo(rawReturn) ? rawReturn : defaultReturnTo();
     } else {
       returnTo = isSafeReturnTo(c.req.query("returnTo")) ? c.req.query("returnTo")! : defaultReturnTo();

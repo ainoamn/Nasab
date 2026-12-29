@@ -9,6 +9,7 @@ import { adminRouter } from "./adminRouter";
 import { platformRouter } from "./platformRouter";
 
 import { paymentRouter } from "./paymentRouter";
+import { documentRouter } from "./documentRouter";
 
 export const appRouter = createRouter({
   auth: authRouter,
@@ -20,6 +21,7 @@ export const appRouter = createRouter({
   person: personRouter,
   member: memberRouter,
   log: logRouter,
+  document: documentRouter,
 });
 
 export type AppRouter = typeof appRouter;

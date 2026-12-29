@@ -22,7 +22,7 @@ export function createWebhookHandler() {
     if (!slug) return c.json({ error: "Unknown gateway" }, 404);
 
     const ip = getClientIp(c.req.raw.headers);
-    const rl = rateLimit({
+    const rl = await rateLimit({
       key: clientRateKey("webhook", ip, slug),
       limit: 120,
       windowMs: 60_000,

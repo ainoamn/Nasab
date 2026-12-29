@@ -98,9 +98,9 @@ export async function authenticateRequest(headers: Headers) {
 }
 
 export function createKimiStartHandler() {
-  return (c: Context) => {
+  return async (c: Context) => {
     const ip = getClientIp(c.req.raw.headers);
-    const rl = rateLimit({ key: clientRateKey("oauth-kimi", ip), limit: 30, windowMs: 60_000 });
+    const rl = await rateLimit({ key: clientRateKey("oauth-kimi", ip), limit: 30, windowMs: 60_000 });
     if (!rl.ok) return c.json({ error: "Too many requests" }, 429);
 
     const origin = getRequestOrigin(c.req.raw.headers, c.req.url);

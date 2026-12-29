@@ -1,7 +1,7 @@
 import { and, eq } from "drizzle-orm";
 import { TRPCError } from "@trpc/server";
 import { getDb } from "./queries/connection";
-import { changeLogs, treeMembers, trees, type Person } from "@db/tables";
+import { changeLogs, treeMembers, trees, type Person, type Relationship, type PersonLink } from "@db/tables";
 import type { PersonPrivacy, TreeRole, TreeStatus } from "@contracts/constants";
 import { generateShareToken } from "./lib/share-token";
 
@@ -130,6 +130,66 @@ export function filterPersonsForMember(
     }
     return false;
   });
+}
+
+export function canViewPerson(
+  person: Person,
+  role: TreeRole,
+  userId: number,
+): boolean {
+  return filterPersonsForMember([person], role, userId).length === 1;
+}
+
+export function canEditPerson(
+  person: Person,
+  role: TreeRole,
+  userId: number,
+): boolean {
+  if (roleAtLeast(role, "admin")) return true;
+  if (!roleAtLeast(role, "editor")) return false;
+  if ((person.privacy as PersonPrivacy) === "private") {
+    return person.createdById === userId;
+  }
+  return true;
+}
+
+export function filterRelationshipsForPeople(
+  rels: Relationship[],
+  visibleIds: Set<number>,
+): Relationship[] {
+  return rels.filter(
+    (r) => visibleIds.has(r.fromPersonId) && visibleIds.has(r.toPersonId),
+  );
+}
+
+export function filterLinksForPeople(
+  links: PersonLink[],
+  visibleIds: Set<number>,
+): PersonLink[] {
+  return links.filter((link) => visibleIds.has(link.localPersonId));
+}
+
+export function sanitizeMemberTreeData<
+  T extends {
+    people: Person[];
+    rels: Relationship[];
+    personLinks: PersonLink[];
+    remotePeople: Array<Person & { linkId: number; forPersonId: number }>;
+  },
+>(data: T, role: TreeRole, userId: number): T {
+  const people = filterPersonsForMember(data.people, role, userId);
+  const visibleIds = new Set(people.map((p) => p.id));
+  const personLinks = filterLinksForPeople(data.personLinks, visibleIds);
+  const visibleLinkIds = new Set(personLinks.map((l) => l.id));
+  return {
+    ...data,
+    people,
+    rels: filterRelationshipsForPeople(data.rels, visibleIds),
+    personLinks,
+    remotePeople: data.remotePeople.filter(
+      (p) => visibleIds.has(p.forPersonId) && visibleLinkIds.has(p.linkId),
+    ),
+  };
 }
 
 /** @deprecated استخدم getViewableTreeByShareToken للمشاركة العامة */

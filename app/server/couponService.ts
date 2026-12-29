@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { TRPCError } from "@trpc/server";
 import { getDb } from "./queries/connection";
 import { couponRedemptions, coupons, users } from "@db/tables";
@@ -85,22 +85,19 @@ export async function redeemCoupon(
   discountApplied: number,
 ) {
   const db = getDb();
-  await db.insert(couponRedemptions).values({
-    couponId,
-    userId,
-    discountApplied,
-  });
-  const row = await db
-    .select()
-    .from(coupons)
-    .where(eq(coupons.id, couponId))
-    .then((r) => r[0]);
-  if (row) {
-    await db
-      .update(coupons)
-      .set({ usedCount: row.usedCount + 1 })
-      .where(eq(coupons.id, couponId));
+  try {
+    await db.insert(couponRedemptions).values({
+      couponId,
+      userId,
+      discountApplied,
+    });
+  } catch {
+    return;
   }
+  await db
+    .update(coupons)
+    .set({ usedCount: sql`${coupons.usedCount} + 1` })
+    .where(eq(coupons.id, couponId));
 }
 
 export async function ensureUserIdentity(userId: number) {

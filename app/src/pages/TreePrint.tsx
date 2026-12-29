@@ -102,6 +102,10 @@ export default function TreePrint() {
     { treeId },
     { enabled: isAuthenticated && treeId > 0 },
   );
+  const printAccessQuery = trpc.tree.printAccess.useQuery(
+    { id: treeId },
+    { enabled: isAuthenticated && treeId > 0 },
+  );
 
   const allPeople = useMemo(
     () => (dataQuery.data?.people ?? []) as Person[],
@@ -207,7 +211,20 @@ export default function TreePrint() {
     return scopeSummaryLabel(scope, root, branch, subgraph.people.length, t);
   }, [scope, subgraph, allPeople, branches, t]);
 
-  if (treeQuery.isLoading || dataQuery.isLoading) {
+  if (printAccessQuery.data && !printAccessQuery.data.allowed) {
+    return (
+      <div className="min-h-screen bg-muted/40 flex items-center justify-center p-6">
+        <div className="max-w-md rounded-xl border bg-card p-6 text-center space-y-3">
+          <p className="font-medium">{t("printPage.planRequired")}</p>
+          <Button asChild>
+            <Link to="/checkout?plan=plus">{t("account.subscription.upgrade")}</Link>
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
+  if (treeQuery.isLoading || dataQuery.isLoading || printAccessQuery.isLoading) {
     return (
       <div className="p-10 space-y-4">
         <Skeleton className="h-12 w-72 mx-auto" />

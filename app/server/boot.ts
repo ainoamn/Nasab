@@ -29,6 +29,8 @@ import { Paths, PAYMENT_GATEWAY_SLUGS } from "@contracts/constants";
 import { passwordLoginHandler } from "./password-login-handler";
 import { createAuthMeHandler } from "./auth-me";
 import { createAdminEntryHandler } from "./admin-entry";
+import { authenticateRequest } from "./kimi/auth";
+import { ensureHardeningSchema } from "./queries/ensure-hardening-schema";
 
 const app = new Hono<{ Bindings: HttpBindings }>();
 
@@ -38,6 +40,19 @@ app.use("/api/webhooks/*", bodyLimit({ maxSize: 256 * 1024 }));
 app.use("/api/trpc/*", bodyLimit({ maxSize: 5 * 1024 * 1024 }));
 app.use("/api/*", bodyLimit({ maxSize: 2 * 1024 * 1024 }));
 
+app.use("/api/*", async (c, next) => {
+  if (env.isProduction && (!env.appSecret || env.appSecret.length < 32)) {
+    if (c.req.path === "/api/health") {
+      return c.json({ ok: false, error: "misconfigured" }, 503);
+    }
+    return c.json({ error: "misconfigured" }, 503);
+  }
+  if (c.req.path !== "/api/health") {
+    void ensureHardeningSchema().catch(() => undefined);
+  }
+  await next();
+});
+
 app.get("/api/health", (c) =>
   c.json({
     ok: true,
@@ -46,8 +61,16 @@ app.get("/api/health", (c) =>
   }),
 );
 
-/** Launch diagnostics — no secrets, only presence flags. Add ?db=1 to probe Neon. */
+/** Admin-only launch diagnostics. Never returns the database host. */
 app.get("/api/diag", async (c) => {
+  try {
+    const user = await authenticateRequest(c.req.raw.headers);
+    if (user.role !== "admin") {
+      return c.json({ error: "Not Found" }, 404);
+    }
+  } catch {
+    return c.json({ error: "Not Found" }, 404);
+  }
   const url = env.databaseUrl;
   const probe = ["1", "true", "yes"].includes(
     (c.req.query("db") || "").toLowerCase(),
@@ -58,22 +81,14 @@ app.get("/api/diag", async (c) => {
     vercelEnv: process.env.VERCEL_ENV || null,
     nasabServerless: process.env.NASAB_SERVERLESS || null,
     nodeEnv: process.env.NODE_ENV || null,
-    cwd: process.cwd(),
     build: process.env.NASAB_BUILD_SHA || null,
     builtAt: process.env.NASAB_BUILD_TIME || null,
     dbConfigured: Boolean(url),
     dbIsPostgres: /^postgres(ql)?:\/\//i.test(url),
-    dbHost: (() => {
-      try {
-        return url ? new URL(url).host : null;
-      } catch {
-        return "parse-error";
-      }
-    })(),
     sidecar: existsSync(path.join(process.cwd(), "db-pg.cjs")),
     hasAppSecret: Boolean(process.env.APP_SECRET),
-    passwordLoginConfigured: Boolean(env.passwordLoginEmail),
-    googleConfigured: Boolean(env.googleClientId && env.googleClientSecret),
+    passwordLoginConfigured: false,
+    googleConfigured: false,
     bhdSsoConfigured: isBhdIdentityReady(),
     bhdIssuer: env.bhdIdentityIssuer || null,
     kimiEnabled: false,
@@ -137,7 +152,10 @@ app.get("/api/diag", async (c) => {
   }
 });
 
-app.post("/api/auth/password-login", (c) => passwordLoginHandler(c));
+app.post("/api/auth/password-login", (c) => {
+  if (env.isProduction) return c.json({ error: "Not Found" }, 404);
+  return passwordLoginHandler(c);
+});
 app.get("/api/auth/me", createAuthMeHandler());
 app.get("/api/auth/admin-entry", createAdminEntryHandler());
 app.post("/api/auth/ping", (c) => c.json({ ok: true, ts: Date.now() }));
@@ -155,6 +173,7 @@ app.post("/api/auth/google", createGoogleIdTokenHandler());
 app.get("/api/auth/bhd/start", createBhdStartHandler());
 app.get("/api/auth/bhd/callback", createBhdCallbackHandler());
 app.get("/api/auth/bhd/logout", createBhdLogoutHandler());
+app.post("/api/auth/bhd/logout", createBhdLogoutHandler());
 app.post("/api/auth/bhd/rebind", createBhdRebindHandler());
 app.get("/api/auth/bhd/rebind", createBhdRebindHandler());
 app.get("/api/checkout/complete", createCheckoutCompleteHandler());

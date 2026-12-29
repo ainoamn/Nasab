@@ -158,11 +158,25 @@ writeFileSync(
       routes: [
         {
           src: "/(.*)",
+          headers: {
+            "Content-Security-Policy":
+              "default-src 'self'; script-src 'self' 'unsafe-inline' https://accounts.google.com https://id.bhd-om.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https: blob:; connect-src 'self' https://accounts.google.com https://oauth2.googleapis.com https://id.bhd-om.com https://one-bhd.vercel.app; frame-src https://accounts.google.com; frame-ancestors 'none'",
+            "X-Frame-Options": "DENY",
+            "X-Content-Type-Options": "nosniff",
+            "Referrer-Policy": "strict-origin-when-cross-origin",
+            "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
+            "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
+          },
+          continue: true,
+        },
+        {
+          src: "/(.*)",
           middlewarePath: "_middleware",
           continue: true,
         },
         { src: "/api(?:/.*)?", dest: "/api" },
         { handle: "filesystem" },
+        { src: "/docs/(.*)", status: 404 },
         { src: "/(.*)", dest: "/index.html" },
       ],
     },

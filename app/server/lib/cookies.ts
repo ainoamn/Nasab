@@ -6,8 +6,8 @@ function isLocalhost(headers: Headers): boolean {
 }
 
 /**
- * Production HTTPS: Secure + SameSite=None (needed for OAuth cross-site).
- * Localhost / non-prod: Lax without Secure so Vite/dev cookies work over HTTP.
+ * Session cookies are Host-only and SameSite=Lax (BHD session policy).
+ * Production HTTPS: Secure. Localhost / non-prod: Lax without Secure for HTTP Vite.
  */
 export function getSessionCookieOptions(headers: Headers): CookieOptions {
   const localhost = isLocalhost(headers);
@@ -17,7 +17,7 @@ export function getSessionCookieOptions(headers: Headers): CookieOptions {
     return {
       httpOnly: true,
       path: "/",
-      sameSite: "None",
+      sameSite: "Lax",
       secure: true,
     };
   }

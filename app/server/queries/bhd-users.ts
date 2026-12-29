@@ -137,7 +137,12 @@ export async function linkOrCreateBhdUser(input: {
   preferredUsername: string | null;
   phoneNumber: string | null;
   ip: string | null;
-}): Promise<{ id: number; unionId: string }> {
+}): Promise<{
+  id: number;
+  unionId: string;
+  email: string | null;
+  name: string | null;
+}> {
   await ensureBhdSubColumn();
   const email = normalizeEmail(input.email);
 
@@ -159,7 +164,12 @@ export async function linkOrCreateBhdUser(input: {
       picture: input.picture,
       ip: input.ip,
     });
-    return { id: existing.id, unionId: existing.unionId };
+    return {
+      id: existing.id,
+      unionId: existing.unionId,
+      email: email || existing.email,
+      name: input.name ?? existing.name,
+    };
   }
 
   const unionId = bhdUnionId(input.sub);
@@ -247,5 +257,10 @@ export async function linkOrCreateBhdUser(input: {
 
   const created = await findUserByUnionId(unionId);
   if (!created) throw new Error("user_missing");
-  return { id: created.id, unionId: created.unionId };
+  return {
+    id: created.id,
+    unionId: created.unionId,
+    email: created.email,
+    name: created.name,
+  };
 }

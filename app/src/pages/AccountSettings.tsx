@@ -116,6 +116,15 @@ export default function AccountSettings() {
   const [addressRegion, setAddressRegion] = useState("");
   const [country, setCountry] = useState("OM");
   const [billingEmail, setBillingEmail] = useState("");
+  const [deleteEmail, setDeleteEmail] = useState("");
+  const exportQuery = trpc.user.exportData.useQuery(undefined, { enabled: false });
+  const deleteMut = trpc.user.deleteAccount.useMutation({
+    onSuccess: () => {
+      toast.success(t("account.data.deleted"));
+      window.location.assign("/");
+    },
+    onError: (e) => toast.error(e.message),
+  });
 
   const profile = profileQuery.data;
   const usage = usageQuery.data;
@@ -380,6 +389,51 @@ export default function AccountSettings() {
                 <div className="flex justify-end">
                   <Button onClick={handleSave} disabled={updateMut.isPending || !name.trim()}>
                     {updateMut.isPending ? t("common.saving") : t("common.save")}
+                  </Button>
+                </div>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader>
+                <CardTitle>{t("account.data.title")}</CardTitle>
+                <CardDescription>{t("account.data.desc")}</CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <Button
+                  variant="outline"
+                  onClick={async () => {
+                    const res = await exportQuery.refetch();
+                    if (!res.data) return;
+                    const blob = new Blob([JSON.stringify(res.data, null, 2)], {
+                      type: "application/json",
+                    });
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement("a");
+                    a.href = url;
+                    a.download = "nasab-account-export.json";
+                    a.click();
+                    URL.revokeObjectURL(url);
+                    toast.success(t("account.data.exported"));
+                  }}
+                >
+                  {t("account.data.export")}
+                </Button>
+                <div className="space-y-2">
+                  <p className="text-sm text-muted-foreground">{t("account.data.deleteHint")}</p>
+                  <Label htmlFor="delete-email">{t("account.data.confirmEmail")}</Label>
+                  <Input
+                    id="delete-email"
+                    value={deleteEmail}
+                    onChange={(e) => setDeleteEmail(e.target.value)}
+                    dir="ltr"
+                  />
+                  <Button
+                    variant="destructive"
+                    disabled={!deleteEmail.trim() || deleteMut.isPending}
+                    onClick={() => deleteMut.mutate({ confirmEmail: deleteEmail.trim() })}
+                  >
+                    {t("account.data.delete")}
                   </Button>
                 </div>
               </CardContent>

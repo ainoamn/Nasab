@@ -31,16 +31,22 @@ function required(name: string): string {
   return value ?? "";
 }
 
+const isProduction = process.env.NODE_ENV === "production";
+
 const passwordLoginEmail = (
-  process.env.PASSWORD_LOGIN_EMAIL?.trim() || BOOTSTRAP_ADMIN_EMAIL
+  process.env.PASSWORD_LOGIN_EMAIL?.trim() ||
+  (isProduction ? "" : BOOTSTRAP_ADMIN_EMAIL)
 ).toLowerCase();
 
 const envBase = {
   appId: required("APP_ID") || process.env.VITE_APP_ID || "nasab-app",
   /** JWT/session secret — set APP_SECRET on Vercel (≥ 32 chars). */
-  appSecret:
-    required("APP_SECRET") ||
-    "nasab-bootstrap-app-secret-change-on-vercel-now",
+  appSecret: (() => {
+    const value = required("APP_SECRET");
+    if (value) return value;
+    if (isProduction) return "";
+    return "nasab-dev-only-app-secret-not-for-production";
+  })(),
   isProduction: process.env.NODE_ENV === "production",
   kimiAuthUrl: required("KIMI_AUTH_URL") || process.env.VITE_KIMI_AUTH_URL || "",
   kimiOpenUrl: required("KIMI_OPEN_URL"),
@@ -55,10 +61,11 @@ const envBase = {
       : false,
   devLoginUser: process.env.DEV_LOGIN_USER ?? "admin",
   devLoginPassword: process.env.DEV_LOGIN_PASSWORD ?? "admin123",
-  passwordLoginEnabled: true,
+  passwordLoginEnabled: !isProduction,
   passwordLoginEmail,
   passwordLoginPassword: (
-    process.env.PASSWORD_LOGIN_PASSWORD || BOOTSTRAP_ADMIN_PASSWORD
+    process.env.PASSWORD_LOGIN_PASSWORD ||
+    (isProduction ? "" : BOOTSTRAP_ADMIN_PASSWORD)
   ).replace(/\r?\n$/g, ""),
   googleClientId: (process.env.GOOGLE_CLIENT_ID ?? "")
     .replace(/^\uFEFF/, "")

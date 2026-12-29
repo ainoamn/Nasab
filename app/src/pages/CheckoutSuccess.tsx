@@ -43,7 +43,7 @@ export default function CheckoutSuccess() {
   }, [invoiceQuery.data?.status, utils.user.getProfile]);
 
   const invoice = invoiceQuery.data;
-  const isPaid = invoice?.status === "paid" || statusParam === "paid";
+  const isPaid = invoice?.status === "paid";
   const isError = statusParam === "error";
 
   return (

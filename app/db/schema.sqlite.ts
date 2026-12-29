@@ -209,6 +209,7 @@ export const invites = sqliteTable(
     treeId: integer("treeId").notNull(),
     token: text("token").notNull().unique(),
     role: text("role", { enum: ["admin", "editor", "viewer"] }).notNull(),
+    email: text("email"),
     createdById: integer("createdById").notNull(),
     expiresAt: integer("expiresAt", { mode: "timestamp" }).notNull(),
     acceptedById: integer("acceptedById"),
@@ -436,14 +437,55 @@ export const coupons = sqliteTable(
 export type Coupon = typeof coupons.$inferSelect;
 export type InsertCoupon = typeof coupons.$inferInsert;
 
-export const couponRedemptions = sqliteTable("coupon_redemptions", {
-  id: integer("id").primaryKey({ autoIncrement: true }),
-  couponId: integer("couponId").notNull(),
-  userId: integer("userId").notNull(),
-  discountApplied: integer("discountApplied").notNull(),
-  createdAt: integer("createdAt", { mode: "timestamp" })
-    .notNull()
-    .$defaultFn(() => new Date()),
+export const couponRedemptions = sqliteTable(
+  "coupon_redemptions",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    couponId: integer("couponId").notNull(),
+    userId: integer("userId").notNull(),
+    discountApplied: integer("discountApplied").notNull(),
+    createdAt: integer("createdAt", { mode: "timestamp" })
+      .notNull()
+      .$defaultFn(() => new Date()),
+  },
+  (table) => ({
+    uniq: uniqueIndex("coupon_redemptions_coupon_user_idx").on(
+      table.couponId,
+      table.userId,
+    ),
+  }),
+);
+
+export const personDocuments = sqliteTable(
+  "person_documents",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    treeId: integer("treeId").notNull(),
+    personId: integer("personId"),
+    createdById: integer("createdById").notNull(),
+    title: text("title").notNull(),
+    notes: text("notes"),
+    privacy: text("privacy", {
+      enum: ["private", "family", "linked", "public"],
+    })
+      .default("family")
+      .notNull(),
+    createdAt: integer("createdAt", { mode: "timestamp" })
+      .notNull()
+      .$defaultFn(() => new Date()),
+    updatedAt: integer("updatedAt", { mode: "timestamp" })
+      .notNull()
+      .$defaultFn(() => new Date()),
+  },
+  (table) => ({
+    treeIdx: index("person_documents_tree_idx").on(table.treeId),
+  }),
+);
+
+export const rateLimitBuckets = sqliteTable("rate_limit_buckets", {
+  key: text("key").primaryKey(),
+  count: integer("count").notNull(),
+  resetAt: integer("resetAt", { mode: "timestamp" }).notNull(),
 });
 
 export type PersonLink = typeof personLinks.$inferSelect;

@@ -252,6 +252,7 @@ export const invites = pgTable(
     treeId: bigint("treeId", { mode: "number" }).notNull(),
     token: varchar("token", { length: 64 }).notNull().unique(),
     role: invitesRoleEnum("role").notNull(),
+    email: varchar("email", { length: 320 }),
     createdById: bigint("createdById", { mode: "number" }).notNull(),
     expiresAt: timestamp("expiresAt").notNull(),
     acceptedById: bigint("acceptedById", { mode: "number" }),
@@ -452,12 +453,48 @@ export const coupons = pgTable(
 export type Coupon = typeof coupons.$inferSelect;
 export type InsertCoupon = typeof coupons.$inferInsert;
 
-export const couponRedemptions = pgTable("coupon_redemptions", {
-  id: serial("id").primaryKey(),
-  couponId: bigint("couponId", { mode: "number" }).notNull(),
-  userId: bigint("userId", { mode: "number" }).notNull(),
-  discountApplied: integer("discountApplied").notNull(),
-  createdAt: timestamp("createdAt").defaultNow().notNull(),
+export const couponRedemptions = pgTable(
+  "coupon_redemptions",
+  {
+    id: serial("id").primaryKey(),
+    couponId: bigint("couponId", { mode: "number" }).notNull(),
+    userId: bigint("userId", { mode: "number" }).notNull(),
+    discountApplied: integer("discountApplied").notNull(),
+    createdAt: timestamp("createdAt").defaultNow().notNull(),
+  },
+  (table) => ({
+    uniq: uniqueIndex("coupon_redemptions_coupon_user_idx").on(
+      table.couponId,
+      table.userId,
+    ),
+  }),
+);
+
+export const personDocuments = pgTable(
+  "person_documents",
+  {
+    id: serial("id").primaryKey(),
+    treeId: bigint("treeId", { mode: "number" }).notNull(),
+    personId: bigint("personId", { mode: "number" }),
+    createdById: bigint("createdById", { mode: "number" }).notNull(),
+    title: varchar("title", { length: 255 }).notNull(),
+    notes: text("notes"),
+    privacy: personsPrivacyEnum("privacy").default("family").notNull(),
+    createdAt: timestamp("createdAt").defaultNow().notNull(),
+    updatedAt: timestamp("updatedAt")
+      .defaultNow()
+      .notNull()
+      .$onUpdate(() => new Date()),
+  },
+  (table) => ({
+    treeIdx: index("person_documents_tree_idx").on(table.treeId),
+  }),
+);
+
+export const rateLimitBuckets = pgTable("rate_limit_buckets", {
+  key: varchar("key", { length: 191 }).primaryKey(),
+  count: integer("count").notNull(),
+  resetAt: timestamp("resetAt").notNull(),
 });
 
 export const adminAuditLogs = pgTable(

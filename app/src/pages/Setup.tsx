@@ -7,6 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { TreePalm, CheckCircle2, XCircle, CircleDashed } from "lucide-react";
 import { toast } from "sonner";
 import { useBuildBehind } from "@/hooks/useBuildBehind";
+import { useAdmin } from "@/hooks/useAdmin";
 import { BHD_START_PATH } from "@/const";
 
 type Diag = {
@@ -38,6 +39,9 @@ npm run prod:smoke`;
 
 export default function Setup() {
   const { t } = useTranslation();
+  const { isAdmin, isLoading: adminLoading } = useAdmin({
+    redirectOnForbidden: true,
+  });
   const [diag, setDiag] = useState<Diag | null>(null);
   const [loading, setLoading] = useState(true);
   const { liveBuild, mainSha, buildBehind } = useBuildBehind({
@@ -48,9 +52,9 @@ export default function Setup() {
     let cancelled = false;
     const load = () => {
       setLoading(true);
-      void fetch("/api/diag")
-        .then((r) => r.json())
-        .then((d: Diag) => {
+      void fetch("/api/diag", { credentials: "include" })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d: Diag | null) => {
           if (!cancelled) setDiag(d);
         })
         .catch(() => {
@@ -68,9 +72,9 @@ export default function Setup() {
 
   const refreshDiag = () => {
     setLoading(true);
-    void fetch("/api/diag")
-      .then((r) => r.json())
-      .then((d: Diag) => setDiag(d))
+    void fetch("/api/diag", { credentials: "include" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d: Diag | null) => setDiag(d))
       .catch(() => setDiag(null))
       .finally(() => setLoading(false));
   };
@@ -92,7 +96,7 @@ export default function Setup() {
       id: "db",
       label: t("setup.rowDb"),
       ok: diag ? Boolean(diag.dbConfigured) : null,
-      hint: diag?.dbHost || undefined,
+      hint: undefined,
     },
     {
       id: "secret",
@@ -153,6 +157,14 @@ export default function Setup() {
     } catch {
       toast.error(t("setup.copyFailed"));
     }
+  }
+
+  if (adminLoading || !isAdmin) {
+    return (
+      <div className="min-h-screen bg-muted/30 flex items-center justify-center text-sm text-muted-foreground">
+        {t("setup.title")}
+      </div>
+    );
   }
 
   return (
