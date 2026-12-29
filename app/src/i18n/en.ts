@@ -28,6 +28,7 @@ export const en = {
     search: "Search...",
     confirm: "Confirm",
     goBack: "Go back",
+    skipToContent: "Skip to content",
   },
   nav: {
     features: "Features",
@@ -378,6 +379,7 @@ export const en = {
     actions: {
       menu: "Tree actions",
       open: "Open tree",
+      openTree: "Open tree {{name}}",
       pause: "Pause",
       resume: "Resume",
       archive: "Archive",
@@ -719,6 +721,12 @@ export const en = {
     print: "Print",
     settings: "Settings",
     addPerson: "Add person",
+    more: "More",
+    tools: "Tree tools",
+    toolsHint: "Favorites, occasions, and research notes",
+    otherViews: "Other sections",
+    viewOptions: "View options",
+    peopleTab: "People",
     importExcel: "Import Excel",
     copyLink: "Copy link",
     linkCopied: "Share link copied",
@@ -1155,6 +1163,8 @@ export const en = {
     preview: "{{people}} people · {{links}} links · {{twins}} twin groups",
     noPeople: "No people found in the file",
     parseError: "Could not parse the GEDCOM file",
+    tooLarge: "The file is larger than the 2 MB limit",
+    tooMany: "The file has more people or links than allowed",
     timeout:
       "Import timed out or the connection dropped — try again. If it keeps failing, remove partial people then re-import.",
     mergeHint: "Import merges with existing people and skips exact duplicates.",
@@ -1466,6 +1476,8 @@ export const en = {
     markOrder: "T{{order}}/{{total}}",
   },
   detail: {
+    moreDetails: "More details",
+    moreActions: "More actions",
     kunya: "Kunya",
     laqab: "Laqab",
     clan: "Fakhdh",

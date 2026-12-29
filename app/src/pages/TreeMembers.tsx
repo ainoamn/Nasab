@@ -128,7 +128,7 @@ export default function TreeMembers() {
   return (
     <div className="min-h-screen bg-muted/30">
       <AppHeader />
-      <main className="mx-auto max-w-3xl px-4 py-8 space-y-6">
+      <main id="main-content" className="mx-auto max-w-3xl px-4 py-8 space-y-6">
         <div className="flex items-center gap-3">
           <Button variant="ghost" size="icon" onClick={() => navigate(`/trees/${treeId}`)}>
             <ArrowRight className="h-5 w-5 rtl:rotate-0 ltr:rotate-180" />

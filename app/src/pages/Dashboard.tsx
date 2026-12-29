@@ -134,7 +134,7 @@ export default function Dashboard() {
     return (
       <div className="min-h-screen">
         <AppHeader />
-        <div className="mx-auto max-w-6xl p-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div id="main-content" className="mx-auto max-w-6xl p-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {[1, 2, 3].map((i) => (
             <Skeleton key={i} className="h-40 rounded-xl" />
           ))}
@@ -157,13 +157,20 @@ export default function Dashboard() {
       <Card
         key={tr.id}
         className={cn(
-          "h-full transition",
-          canOpen && "hover:shadow-md hover:border-primary/40",
+          "group relative h-full transition",
+          canOpen && "cursor-pointer hover:shadow-md hover:border-primary/40",
           status === "archived" && "opacity-75 border-dashed",
           status === "paused" && "border-amber-300/60",
         )}
       >
-        <CardContent className="p-5">
+        {canOpen ? (
+          <Link
+            to={`/trees/${tr.id}`}
+            className="absolute inset-0 z-0 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
+            aria-label={t("dashboard.actions.openTree", { name: tr.name })}
+          />
+        ) : null}
+        <CardContent className="relative z-10 p-5 pointer-events-none">
           <div className="flex items-start justify-between gap-2">
             <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/10 text-primary">
               <TreePalm className="h-5 w-5" />
@@ -179,8 +186,9 @@ export default function Dashboard() {
                     <Button
                       size="icon"
                       variant="ghost"
-                      className="h-8 w-8"
+                      className="pointer-events-auto h-8 w-8"
                       aria-label={t("dashboard.actions.menu")}
+                      onClick={(e) => e.stopPropagation()}
                     >
                       <MoreVertical className="h-4 w-4" />
                     </Button>
@@ -246,17 +254,14 @@ export default function Dashboard() {
             </div>
           </div>
 
-          {canOpen ? (
-            <Link to={`/trees/${tr.id}`} className="block mt-3 group">
-              <h3 className="font-display text-xl font-bold group-hover:text-primary transition-colors">
-                {tr.name}
-              </h3>
-            </Link>
-          ) : (
-            <h3 className="mt-3 font-display text-xl font-bold text-muted-foreground">
-              {tr.name}
-            </h3>
-          )}
+          <h3
+            className={cn(
+              "mt-3 font-display text-xl font-bold",
+              canOpen ? "group-hover:text-primary" : "text-muted-foreground",
+            )}
+          >
+            {tr.name}
+          </h3>
 
           <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
             {tr.tribe && <span>{tr.tribe}</span>}
@@ -288,7 +293,7 @@ export default function Dashboard() {
   return (
     <div className="min-h-screen bg-muted/30">
       <AppHeader />
-      <main className="mx-auto max-w-6xl px-3 sm:px-4 py-6 sm:py-8">
+      <main id="main-content" className="mx-auto max-w-6xl px-3 sm:px-4 py-6 sm:py-8">
         <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-3 mb-6 sm:mb-8">
           <div className="min-w-0">
             <h1 className="font-display text-2xl sm:text-3xl font-bold">

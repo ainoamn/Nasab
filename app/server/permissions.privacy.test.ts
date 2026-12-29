@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   canEditPerson,
+  filterChangeLogsForViewer,
   filterPersonsForMember,
   filterRelationshipsForPeople,
   sanitizeMemberTreeData,
@@ -103,5 +104,18 @@ describe("member privacy", () => {
     expect(sanitized.personLinks).toEqual([]);
     expect(sanitized.remotePeople).toEqual([]);
     expect(filterRelationshipsForPeople(data.rels, new Set([1]))).toEqual([]);
+  });
+
+  it("hides change-log rows for people the member cannot view", () => {
+    const logs = [
+      { id: 1, personId: 1 },
+      { id: 2, personId: 2 },
+      { id: 3, personId: null },
+    ];
+    expect(filterChangeLogsForViewer(logs, new Set([1]), false)).toEqual([
+      { id: 1, personId: 1 },
+      { id: 3, personId: null },
+    ]);
+    expect(filterChangeLogsForViewer(logs, new Set([1]), true)).toEqual(logs);
   });
 });

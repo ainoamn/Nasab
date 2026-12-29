@@ -1630,7 +1630,11 @@ export const personRouter = createRouter({
     )
     .mutation(async ({ ctx, input }) => {
       const db = getDb();
-      await requireTreeRole(ctx.user.id, input.treeId, "editor");
+      await requireTreeRole(
+        ctx.user.id,
+        input.treeId,
+        input.mode === "replace" ? "admin" : "editor",
+      );
       const treeRow = await db
         .select({ ownerId: trees.ownerId })
         .from(trees)
@@ -1878,7 +1882,7 @@ export const personRouter = createRouter({
       }),
     )
     .mutation(async ({ ctx, input }) => {
-      await requireTreeRole(ctx.user.id, input.treeId, "editor");
+      const role = await requireTreeRole(ctx.user.id, input.treeId, "editor");
       const db = getDb();
       const person = await db.query.persons.findFirst({
         where: and(
@@ -1887,7 +1891,7 @@ export const personRouter = createRouter({
           isNull(persons.deletedAt),
         ),
       });
-      if (!person) {
+      if (!person || !canViewPerson(person as Person, role, ctx.user.id)) {
         throw new TRPCError({ code: "NOT_FOUND", message: "الشخص غير موجود" });
       }
       return {

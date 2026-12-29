@@ -39,7 +39,7 @@ export default function InviteAccept() {
       <div className="flex justify-start p-4">
         <LanguageSwitcher variant="outline" />
       </div>
-      <div className="flex flex-1 flex-col items-center justify-center gap-4 p-4">
+      <div id="main-content" className="flex flex-1 flex-col items-center justify-center gap-4 p-4">
         {dbConfigured === false || buildBehind ? (
           <div
             className="w-full max-w-md rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm text-amber-950 dark:text-amber-100"

@@ -15,9 +15,15 @@ import {
   trees,
   users,
   invites,
+  type Person,
 } from "@db/tables";
+import {
+  filterChangeLogsForViewer,
+  filterPersonsForMember,
+  roleAtLeast,
+} from "./permissions";
+import { SUBSCRIPTION_PLANS, type TreeRole } from "@contracts/constants";
 import { incrementSessionVersion } from "./queries/users";
-import { SUBSCRIPTION_PLANS } from "@contracts/constants";
 import { getOwnerUsage } from "./planLimits";
 import {
   calculateDiscount,
@@ -71,12 +77,19 @@ export const userRouter = createRouter({
     const db = getDb();
     const email = (ctx.user.email ?? "").trim().toLowerCase();
     const memberships = await db
-      .select({ treeId: treeMembers.treeId, treeName: trees.name })
+      .select({
+        treeId: treeMembers.treeId,
+        treeName: trees.name,
+        role: treeMembers.role,
+      })
       .from(treeMembers)
       .innerJoin(trees, eq(treeMembers.treeId, trees.id))
       .where(eq(treeMembers.userId, ctx.user.id));
     const treeIds = memberships.map((row) => row.treeId);
     const treeNames = new Map(memberships.map((row) => [row.treeId, row.treeName]));
+    const treeRoles = new Map<number, TreeRole>(
+      memberships.map((row) => [row.treeId, row.role as TreeRole]),
+    );
 
     const inviteRows = email
       ? await db
@@ -104,6 +117,7 @@ export const userRouter = createRouter({
           .select({
             id: changeLogs.id,
             treeId: changeLogs.treeId,
+            personId: changeLogs.personId,
             action: changeLogs.action,
             details: changeLogs.details,
             createdAt: changeLogs.createdAt,
@@ -113,12 +127,35 @@ export const userRouter = createRouter({
           .innerJoin(users, eq(changeLogs.userId, users.id))
           .where(inArray(changeLogs.treeId, treeIds))
           .orderBy(desc(changeLogs.createdAt))
-          .limit(20)
+          .limit(40)
       : [];
+
+    const visibleByTree = new Map<number, Set<number>>();
+    for (const treeId of treeIds) {
+      const role = treeRoles.get(treeId) ?? "viewer";
+      if (roleAtLeast(role, "admin")) continue;
+      const people = (await db
+        .select()
+        .from(persons)
+        .where(and(eq(persons.treeId, treeId), isNull(persons.deletedAt)))) as Person[];
+      visibleByTree.set(
+        treeId,
+        new Set(filterPersonsForMember(people, role, ctx.user.id).map((p) => p.id)),
+      );
+    }
+
+    const visibleEvents = events
+      .filter((event) => {
+        const role = treeRoles.get(event.treeId) ?? "viewer";
+        if (roleAtLeast(role, "admin")) return true;
+        const visible = visibleByTree.get(event.treeId) ?? new Set<number>();
+        return filterChangeLogsForViewer([event], visible, false).length === 1;
+      })
+      .slice(0, 20);
 
     return {
       invites: inviteRows,
-      events: events.map((event) => ({
+      events: visibleEvents.map((event) => ({
         ...event,
         treeName: treeNames.get(event.treeId) ?? "",
       })),

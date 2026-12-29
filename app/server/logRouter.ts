@@ -1,9 +1,14 @@
 import { z } from "zod";
-import { desc, eq } from "drizzle-orm";
+import { and, desc, eq, isNull } from "drizzle-orm";
 import { createRouter, authedQuery } from "./middleware";
 import { getDb } from "./queries/connection";
-import { changeLogs, users } from "@db/tables";
-import { requireTreeRole } from "./permissions";
+import { changeLogs, persons, users, type Person } from "@db/tables";
+import {
+  filterChangeLogsForViewer,
+  filterPersonsForMember,
+  requireTreeRole,
+  roleAtLeast,
+} from "./permissions";
 
 export const logRouter = createRouter({
   /** آخر 100 حدث في الشجرة مع أسماء المنفذين */
@@ -11,8 +16,8 @@ export const logRouter = createRouter({
     .input(z.object({ treeId: z.number().int().positive() }))
     .query(async ({ ctx, input }) => {
       const db = getDb();
-      await requireTreeRole(ctx.user.id, input.treeId, "viewer");
-      return db
+      const role = await requireTreeRole(ctx.user.id, input.treeId, "viewer");
+      const rows = await db
         .select({
           id: changeLogs.id,
           action: changeLogs.action,
@@ -26,5 +31,16 @@ export const logRouter = createRouter({
         .where(eq(changeLogs.treeId, input.treeId))
         .orderBy(desc(changeLogs.createdAt))
         .limit(100);
+      if (roleAtLeast(role, "admin")) return rows;
+      const people = (await db
+        .select()
+        .from(persons)
+        .where(
+          and(eq(persons.treeId, input.treeId), isNull(persons.deletedAt)),
+        )) as Person[];
+      const visible = new Set(
+        filterPersonsForMember(people, role, ctx.user.id).map((p) => p.id),
+      );
+      return filterChangeLogsForViewer(rows, visible, false);
     }),
 });

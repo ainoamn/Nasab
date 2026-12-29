@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+﻿import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { useAuth } from "@/hooks/useAuth";
 import { useBuildBehind } from "@/hooks/useBuildBehind";
@@ -11,6 +11,7 @@ import FanChartView from "@/components/tree/FanChartView";
 import TreeHomeBanner from "@/components/tree/TreeHomeBanner";
 import ChartPersonSearch from "@/components/tree/ChartPersonSearch";
 import DocumentsDialog from "@/components/tree/DocumentsDialog";
+import TreeSettingsDialog from "@/components/tree/TreeSettingsDialog";
 import PhotosGallery from "@/components/tree/PhotosGallery";
 import EventsStrip from "@/components/tree/EventsStrip";
 import TodayEventsBanner from "@/components/tree/TodayEventsBanner";
@@ -152,7 +153,6 @@ import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { Switch } from "@/components/ui/switch";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
@@ -197,12 +197,19 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from "@/components/ui/collapsible";
+import {
   UserPlus,
-  FileSpreadsheet,
-  Users,
-  Printer,
-  Settings,
-  Share2,
   Search,
   Pencil,
   Trash2,
@@ -216,31 +223,13 @@ import {
   Focus,
   Unlink,
   Network,
-  GitBranch,
-  Fan,
-  Home,
-  Maximize2,
   Minimize2,
-  Download,
-  Image as ImageIcon,
-  ArrowDownToLine,
   GitCompareArrows,
   House,
-  Keyboard,
-  FileDown,
-  Rows3,
-  Rows2,
   ChevronLeft,
   ChevronRight,
-  Star,
-  Link as LinkIcon,
-  MapPin,
-  Gift,
-  Copy,
-  Contact,
-  MessageCircle,
-  QrCode,
-  ScrollText,
+  MoreHorizontal,
+  ChevronDown,
 } from "lucide-react";
 import { toast } from "sonner";
 import { findSpouseRel } from "@/lib/spouseMeta";
@@ -326,6 +315,8 @@ export default function TreeWorkspace() {
   const [highlightPathIds, setHighlightPathIds] = useState<number[] | null>(null);
   const [urlRelateId, setUrlRelateId] = useState<number | null>(null);
   const [mainTab, setMainTab] = useState("chart");
+  const [toolsOpen, setToolsOpen] = useState(false);
+  const [detailMoreOpen, setDetailMoreOpen] = useState(false);
   const [centerRequest, setCenterRequest] = useState<{
     personId: number;
     token: number;
@@ -358,6 +349,10 @@ export default function TreeWorkspace() {
   useEffect(() => {
     urlBootstrappedRef.current = false;
   }, [treeId]);
+
+  useEffect(() => {
+    setDetailMoreOpen(false);
+  }, [detailPerson?.id]);
 
   useEffect(() => {
     if (!detailPerson || treeId <= 0) return;
@@ -674,6 +669,7 @@ export default function TreeWorkspace() {
 
   /** إظهار شخص على المخطط من القائمة/التفاصيل/القفزات */
   const revealOnChart = (person: Person) => {
+    setToolsOpen(false);
     setMainTab("chart");
     setDetailPerson(person);
     if (
@@ -1411,181 +1407,122 @@ export default function TreeWorkspace() {
 
       {/* شريط الشجرة */}
       <div className="border-b bg-card">
-        <div className="mx-auto max-w-7xl px-3 sm:px-4 py-3 sm:py-4">
-          <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-            <div className="flex min-w-0 items-start sm:items-center gap-3">
-              <span className="flex h-10 w-10 sm:h-11 sm:w-11 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
-                <TreePalm className="h-5 w-5 sm:h-6 sm:w-6" />
+        <div className="mx-auto max-w-7xl px-3 sm:px-4 py-3">
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex min-w-0 items-center gap-3">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                <TreePalm className="h-5 w-5" />
               </span>
               <div className="min-w-0">
-                <div className="flex items-center gap-2 flex-wrap">
-                  <h1 className="font-display text-xl sm:text-2xl font-bold break-words">
-                    {tree.name}
-                  </h1>
-                  <Badge variant="secondary">{L.roles[myRole]}</Badge>
-                  <Badge variant="outline">{L.visibility[tree.visibility as TreeVisibility]}</Badge>
-                </div>
+                <h1 className="font-display text-xl font-bold break-words">
+                  {tree.name}
+                </h1>
                 <p className="text-xs text-muted-foreground mt-0.5">
-                  {[tree.tribe, tree.region]
-                    .filter(Boolean)
-                    .join(` ${t("common.emDash")} `)}
-                  {" • "}
                   {L.personCount(people.length)}
                 </p>
               </div>
             </div>
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex shrink-0 items-center gap-2">
               {canWrite && (
-                <>
-                  <Button
-                    size="sm"
-                    onClick={() => {
-                      setAddAnchorId(null);
-                      setAddKinship(null);
-                      setAddOpen(true);
-                    }}
-                    className="gap-2"
-                  >
-                    <UserPlus className="h-4 w-4" />
-                    {t("tree.addPerson")}
-                  </Button>
+                <Button
+                  size="sm"
+                  onClick={() => {
+                    setAddAnchorId(null);
+                    setAddKinship(null);
+                    setAddOpen(true);
+                  }}
+                  className="gap-2"
+                >
+                  <UserPlus className="h-4 w-4" />
+                  <span className="hidden sm:inline">{t("tree.addPerson")}</span>
+                </Button>
+              )}
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
                   <Button
                     size="sm"
                     variant="outline"
-                    onClick={() => setImportOpen(true)}
                     className="gap-2"
-                    title={t("tree.importExcel")}
-                    aria-label={t("tree.importExcel")}
+                    aria-label={t("tree.more")}
                   >
-                    <FileSpreadsheet className="h-4 w-4" />
-                    <span className="hidden sm:inline">{t("tree.importExcel")}</span>
+                    <MoreHorizontal className="h-4 w-4" />
+                    <span className="hidden sm:inline">{t("tree.more")}</span>
                   </Button>
-                </>
-              )}
-              <Button
-                size="sm"
-                variant="outline"
-                asChild
-                className="gap-2"
-                title={t("tree.members")}
-                aria-label={t("tree.members")}
-              >
-                <Link to={`/trees/${treeId}/members`}>
-                  <Users className="h-4 w-4" />
-                  <span className="hidden sm:inline">{t("tree.members")}</span>
-                </Link>
-              </Button>
-              <Button
-                size="sm"
-                variant="outline"
-                className="gap-2"
-                title={t("tree.documents")}
-                aria-label={t("tree.documents")}
-                onClick={() => setDocumentsOpen(true)}
-              >
-                <ScrollText className="h-4 w-4" />
-                <span className="hidden sm:inline">{t("tree.documents")}</span>
-              </Button>
-              <Button
-                size="sm"
-                variant="outline"
-                asChild
-                className="gap-2"
-                title={t("tree.print")}
-                aria-label={t("tree.print")}
-              >
-                <Link to={`/trees/${treeId}/print`}>
-                  <Printer className="h-4 w-4" />
-                  <span className="hidden sm:inline">{t("tree.print")}</span>
-                </Link>
-              </Button>
-              <Button
-                size="sm"
-                variant="outline"
-                className="gap-2"
-                title={t("tree.exportGedcom")}
-                aria-label={t("tree.exportGedcom")}
-                onClick={() => {
-                  const content = buildGedcom(tree.name, people, rels);
-                  downloadGedcom(`${tree.name || "nasab"}.ged`, content);
-                  toast.success(t("tree.exportGedcomDone"));
-                }}
-              >
-                <Download className="h-4 w-4" />
-                <span className="hidden sm:inline">{t("tree.exportGedcom")}</span>
-              </Button>
-              {canWrite && treeStatus === "active" && (
-                <Button
-                  size="sm"
-                  variant="outline"
-                  className="gap-2"
-                  title={t("gedcomImport.title")}
-                  aria-label={t("gedcomImport.title")}
-                  onClick={() => setGedcomImportOpen(true)}
-                >
-                  <FileDown className="h-4 w-4" />
-                  <span className="hidden lg:inline">{t("gedcomImport.short")}</span>
-                </Button>
-              )}
-              <Button
-                size="sm"
-                variant="ghost"
-                className="gap-2"
-                title={t("shortcuts.title")}
-                aria-label={t("shortcuts.title")}
-                onClick={() => setShortcutsOpen(true)}
-              >
-                <Keyboard className="h-4 w-4" />
-              </Button>
-              {canAdmin && treeStatus === "active" && (
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() => setSettingsOpen(true)}
-                  className="gap-2"
-                  title={t("tree.settings")}
-                  aria-label={t("tree.settings")}
-                >
-                  <Settings className="h-4 w-4" />
-                  <span className="hidden md:inline">{t("tree.settings")}</span>
-                </Button>
-              )}
-              {tree.visibility !== "private" && shareUrl && (
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  className="gap-2"
-                  title={t("tree.copyLink")}
-                  aria-label={t("tree.copyLink")}
-                  onClick={() => {
-                    void navigator.clipboard.writeText(shareUrl);
-                    toast.success(t("tree.linkCopied"));
-                  }}
-                >
-                  <Share2 className="h-4 w-4" />
-                  <span className="hidden lg:inline">{t("tree.copyLink")}</span>
-                </Button>
-              )}
-              {canAdmin && tree.visibility !== "private" && (
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  className="gap-2"
-                  title={t("tree.rotateLink")}
-                  aria-label={t("tree.rotateLink")}
-                  onClick={() => rotateShareMut.mutate({ id: treeId })}
-                >
-                  <Share2 className="h-4 w-4" />
-                  <span className="hidden lg:inline">{t("tree.rotateLink")}</span>
-                </Button>
-              )}
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-56">
+                  <DropdownMenuItem onClick={() => setToolsOpen(true)}>
+                    {t("tree.tools")}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem asChild>
+                    <Link to={`/trees/${treeId}/members`}>{t("tree.members")}</Link>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => setDocumentsOpen(true)}>
+                    {t("tree.documents")}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem asChild>
+                    <Link to={`/trees/${treeId}/print`}>{t("tree.print")}</Link>
+                  </DropdownMenuItem>
+                  {canWrite && (
+                    <DropdownMenuItem onClick={() => setImportOpen(true)}>
+                      {t("tree.importExcel")}
+                    </DropdownMenuItem>
+                  )}
+                  {canWrite && treeStatus === "active" && (
+                    <DropdownMenuItem onClick={() => setGedcomImportOpen(true)}>
+                      {t("gedcomImport.title")}
+                    </DropdownMenuItem>
+                  )}
+                  <DropdownMenuItem
+                    onClick={() => {
+                      const content = buildGedcom(tree.name, people, rels);
+                      downloadGedcom(`${tree.name || "nasab"}.ged`, content);
+                      toast.success(t("tree.exportGedcomDone"));
+                    }}
+                  >
+                    {t("tree.exportGedcom")}
+                  </DropdownMenuItem>
+                  {tree.visibility !== "private" && shareUrl && (
+                    <DropdownMenuItem
+                      onClick={() => {
+                        void navigator.clipboard.writeText(shareUrl);
+                        toast.success(t("tree.linkCopied"));
+                      }}
+                    >
+                      {t("tree.copyLink")}
+                    </DropdownMenuItem>
+                  )}
+                  {canAdmin && tree.visibility !== "private" && (
+                    <DropdownMenuItem
+                      onClick={() => rotateShareMut.mutate({ id: treeId })}
+                    >
+                      {t("tree.rotateLink")}
+                    </DropdownMenuItem>
+                  )}
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem onClick={() => setShortcutsOpen(true)}>
+                    {t("shortcuts.title")}
+                  </DropdownMenuItem>
+                  {canAdmin && treeStatus === "active" && (
+                    <DropdownMenuItem onClick={() => setSettingsOpen(true)}>
+                      {t("tree.settings")}
+                    </DropdownMenuItem>
+                  )}
+                </DropdownMenuContent>
+              </DropdownMenu>
             </div>
           </div>
         </div>
       </div>
 
       {/* المحتوى */}
-      <main className="mx-auto max-w-7xl px-3 sm:px-4 py-4 sm:py-6 min-w-0 overflow-x-hidden">
+      <main id="main-content" className="mx-auto max-w-7xl px-3 sm:px-4 py-4 min-w-0 overflow-x-hidden">
+        <Sheet open={toolsOpen} onOpenChange={setToolsOpen}>
+          <SheetContent side="left" className="w-full sm:max-w-xl overflow-y-auto">
+            <SheetHeader>
+              <SheetTitle>{t("tree.tools")}</SheetTitle>
+              <SheetDescription>{t("tree.toolsHint")}</SheetDescription>
+            </SheetHeader>
+            <div className="px-4 pb-6">
         <TreeHomeBanner
           treeName={tree.name}
           tribe={tree.tribe}
@@ -1719,7 +1656,10 @@ export default function TreeWorkspace() {
           people={occasionsPeople}
           rels={occasionsRels}
           onPersonClick={(p) => revealOnChart(p)}
-          onSeeAll={() => setMainTab("occasions")}
+          onSeeAll={() => {
+            setToolsOpen(false);
+            setMainTab("occasions");
+          }}
           onPrintOccasion={(ev) => setPrintOccasion(ev)}
           onCopyPersonLink={(p) => {
             const url = absoluteUrl(
@@ -1781,27 +1721,106 @@ export default function TreeWorkspace() {
           }}
         />
 
+            <ResearchTourStrip
+              treeId={treeId}
+              gapsById={researchGapsById}
+              peopleById={peopleById}
+              dismissedKeys={dismissedDiscoveryKeys}
+              homePersonId={homePersonId}
+              favoriteIds={favoriteIds}
+              recentIds={recentIds}
+              allowedPersonIds={researchTourAllowedIds}
+              scope={researchTourScope}
+              onScopeChange={(s) => {
+                setResearchTourScope(s);
+                setResearchTourState(treeId, {
+                  scope: s,
+                  index: getResearchTourState(treeId).index,
+                });
+              }}
+              canWrite={canWrite}
+              onFix={fixResearchGap}
+              onShow={(p) => revealOnChart(p)}
+              onSkip={(key) => {
+                setDismissedDiscoveryKeys(dismissDiscoveryKey(treeId, key));
+              }}
+            />
+
+            <ConsistencyTourStrip
+              treeId={treeId}
+              people={people}
+              rels={rels}
+              dismissedKeys={dismissedDiscoveryKeys}
+              homePersonId={homePersonId}
+              favoriteIds={favoriteIds}
+              recentIds={recentIds}
+              allowedPersonIds={consistencyTourAllowedIds}
+              scope={consistencyTourScope}
+              onScopeChange={(s) => {
+                setConsistencyTourScope(s);
+                setConsistencyTourState(treeId, {
+                  scope: s,
+                  index: getConsistencyTourState(treeId).index,
+                });
+              }}
+              onShow={(p) => revealOnChart(p)}
+              onCompare={(a, b) => {
+                setHowRelatedPair({ from: a, to: b });
+                setHowRelatedOpen(true);
+              }}
+              onSkip={(key) => {
+                setDismissedDiscoveryKeys(dismissDiscoveryKey(treeId, key));
+              }}
+            />
+            </div>
+          </SheetContent>
+        </Sheet>
+
         <Tabs value={mainTab} onValueChange={setMainTab} className="min-w-0">
-          <TabsList className="mb-4 w-full sm:w-auto h-auto flex flex-wrap justify-start gap-1 p-1">
-            <TabsTrigger value="chart" className="gap-1.5 flex-1 sm:flex-none text-xs sm:text-sm">
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+          <TabsList className="h-auto p-1">
+            <TabsTrigger value="chart" className="gap-1.5 text-sm">
               <LayoutGrid className="h-4 w-4" /> {t("tree.chart")}
             </TabsTrigger>
-            <TabsTrigger value="list" className="gap-1.5 flex-1 sm:flex-none text-xs sm:text-sm">
-              <List className="h-4 w-4" /> {t("tree.list")}
-            </TabsTrigger>
-            <TabsTrigger value="places" className="gap-1.5 flex-1 sm:flex-none text-xs sm:text-sm">
-              <MapPin className="h-4 w-4" /> {t("tree.places")}
-            </TabsTrigger>
-            <TabsTrigger value="occasions" className="gap-1.5 flex-1 sm:flex-none text-xs sm:text-sm">
-              <Gift className="h-4 w-4" /> {t("tree.occasions")}
-            </TabsTrigger>
-            <TabsTrigger value="photos" className="gap-1.5 flex-1 sm:flex-none text-xs sm:text-sm">
-              <ImageIcon className="h-4 w-4" /> {t("tree.photos")}
-            </TabsTrigger>
-            <TabsTrigger value="log" className="gap-1.5 flex-1 sm:flex-none text-xs sm:text-sm">
-              <History className="h-4 w-4" /> {t("tree.log")}
+            <TabsTrigger value="list" className="gap-1.5 text-sm">
+              <List className="h-4 w-4" /> {t("tree.peopleTab")}
             </TabsTrigger>
           </TabsList>
+          <div className="flex items-center gap-2">
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={() => setToolsOpen(true)}
+            >
+              {t("tree.tools")}
+            </Button>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button type="button" size="sm" variant="outline" className="gap-1.5">
+                  {["places", "occasions", "photos", "log"].includes(mainTab)
+                    ? t(`tree.${mainTab}`)
+                    : t("tree.otherViews")}
+                  <ChevronDown className="h-4 w-4" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem onClick={() => setMainTab("places")}>
+                  {t("tree.places")}
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => setMainTab("occasions")}>
+                  {t("tree.occasions")}
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => setMainTab("photos")}>
+                  {t("tree.photos")}
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => setMainTab("log")}>
+                  {t("tree.log")}
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
+          </div>
 
           <TabsContent value="chart" className="min-w-0">
             {(chartFocusPerson || focusTrail.length > 0) && (
@@ -1903,89 +1922,10 @@ export default function TreeWorkspace() {
               </div>
             )}
 
-            <ResearchTourStrip
-              treeId={treeId}
-              gapsById={researchGapsById}
-              peopleById={peopleById}
-              dismissedKeys={dismissedDiscoveryKeys}
-              homePersonId={homePersonId}
-              favoriteIds={favoriteIds}
-              recentIds={recentIds}
-              allowedPersonIds={researchTourAllowedIds}
-              scope={researchTourScope}
-              onScopeChange={(s) => {
-                setResearchTourScope(s);
-                setResearchTourState(treeId, {
-                  scope: s,
-                  index: getResearchTourState(treeId).index,
-                });
-              }}
-              canWrite={canWrite}
-              onFix={fixResearchGap}
-              onShow={(p) => revealOnChart(p)}
-              onSkip={(key) => {
-                setDismissedDiscoveryKeys(dismissDiscoveryKey(treeId, key));
-              }}
-            />
-
-            <ConsistencyTourStrip
-              treeId={treeId}
-                  people={people}
-                  rels={rels}
-              dismissedKeys={dismissedDiscoveryKeys}
-              homePersonId={homePersonId}
-              favoriteIds={favoriteIds}
-              recentIds={recentIds}
-              allowedPersonIds={consistencyTourAllowedIds}
-              scope={consistencyTourScope}
-              onScopeChange={(s) => {
-                setConsistencyTourScope(s);
-                setConsistencyTourState(treeId, {
-                  scope: s,
-                  index: getConsistencyTourState(treeId).index,
-                });
-              }}
-              onShow={(p) => revealOnChart(p)}
-              onCompare={(a, b) => {
-                setHowRelatedPair({ from: a, to: b });
-                setHowRelatedOpen(true);
-              }}
-              onSkip={(key) => {
-                setDismissedDiscoveryKeys(dismissDiscoveryKey(treeId, key));
-              }}
-            />
-
-            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-              <div className="flex flex-wrap items-center gap-2">
-                <div className="flex items-center gap-1 rounded-xl border bg-card p-0.5 shadow-sm">
-                  {(
-                    [
-                      { id: "family" as const, icon: Network, label: t("chart.viewFamily") },
-                      { id: "close" as const, icon: Home, label: t("chart.viewClose") },
-                      { id: "pedigree" as const, icon: GitBranch, label: t("chart.viewPedigree") },
-                      {
-                        id: "descendants" as const,
-                        icon: ArrowDownToLine,
-                        label: t("chart.viewDescendants"),
-                      },
-                      { id: "fan" as const, icon: Fan, label: t("chart.viewFan") },
-                    ] as const
-                  ).map((v) => (
-                    <Button
-                      key={v.id}
-                      type="button"
-                      size="sm"
-                      variant={chartView === v.id ? "secondary" : "ghost"}
-                      className="gap-1.5 h-8"
-                      onClick={() => setChartView(v.id)}
-                      title={v.label}
-                    >
-                      <v.icon className="h-4 w-4" />
-                      <span className="hidden sm:inline">{v.label}</span>
-                    </Button>
-                  ))}
-                </div>
+            <div className="mb-3 flex flex-wrap items-center gap-2">
+              <div className="min-w-[12rem] flex-1">
                 <ChartPersonSearch
+                  className="max-w-none w-full"
                   people={chartPeople}
                   rels={chartRels}
                   favoriteIds={favoriteIds}
@@ -2008,132 +1948,110 @@ export default function TreeWorkspace() {
                     requestCenterOn(p.id);
                   }}
                 />
-                {chartView === "family" || chartView === "descendants" || chartView === "pedigree" || chartView === "fan" ? (
-                  <div className="flex items-center gap-1.5 rounded-xl border bg-card px-2 py-1 text-xs">
-                    <Label htmlFor="max-gen" className="text-muted-foreground whitespace-nowrap">
-                      {t("chart.maxGenerations")}
-                    </Label>
-                    <select
-                      id="max-gen"
-                      className="h-7 rounded-md border bg-background px-1.5 text-xs"
-                      value={maxGenerations}
-                      onChange={(e) => setMaxGenerations(Number(e.target.value))}
-                    >
-                      {[3, 4, 5, 6, 8, 10, 12, 99].map((n) => (
-                        <option key={n} value={n}>
-                          {n >= 99 ? t("chart.allGenerations") : n}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                ) : null}
-                {(chartView === "family" || chartView === "close") && (
-                  <Button
-                    type="button"
-                    size="icon"
-                    variant="outline"
-                    className="h-8 w-8"
-                    title={
-                      chartCompact
-                        ? t("chart.densityComfortable")
-                        : t("chart.densityCompact")
-                    }
-                    aria-label={
-                      chartCompact
-                        ? t("chart.densityComfortable")
-                        : t("chart.densityCompact")
-                    }
-                    onClick={() => setChartCompact((v) => !v)}
-                  >
-                    {chartCompact ? (
-                      <Rows2 className="h-4 w-4" />
-                    ) : (
-                      <Rows3 className="h-4 w-4" />
-                    )}
-                  </Button>
-                )}
-                <Button
-                  type="button"
-                  size="icon"
-                  variant="outline"
-                  className="h-8 w-8"
-                  title={t("tree.howRelatedTitle")}
-                  aria-label={t("tree.howRelatedTitle")}
-                  onClick={() => {
-                    setHowRelatedPair({
-                      from: detailPerson?.id ?? chartFocusId ?? homePersonId,
-                      to: null,
-                    });
-                    setHowRelatedOpen(true);
-                  }}
-                >
-                  <GitCompareArrows className="h-4 w-4" />
-                </Button>
-                <Button
-                  type="button"
-                  size="icon"
-                  variant="outline"
-                  className="h-8 w-8"
-                  title={t("tree.goHomePerson")}
-                  aria-label={t("tree.goHomePerson")}
-                  onClick={() => {
-                    const hid = homePersonId ?? getHomePersonId(treeId);
-                    if (hid == null || !peopleById.has(hid)) {
-                      toast.message(t("tree.noHomePerson"));
-                      return;
-                    }
-                    const p = peopleById.get(hid)!;
-                    setDetailPerson(p);
-                    setChartFocusId((prev) => {
-                      if (prev != null && prev !== hid) {
-                        setFocusTrail((trail) =>
-                          [
-                            prev,
-                            ...trail.filter((id) => id !== prev && id !== hid),
-                          ].slice(0, 8),
-                        );
-                      }
-                      return hid;
-                    });
-                    setHomePersonIdState(hid);
-                    requestCenterOn(hid);
-                  }}
-                >
-                  <House className="h-4 w-4" />
-                </Button>
-                <Button
-                  type="button"
-                  size="icon"
-                  variant="outline"
-                  className="h-8 w-8"
-                  title={
-                    chartFullscreen
-                      ? t("chart.exitFullscreen")
-                      : t("chart.fullscreen")
-                  }
-                  aria-label={
-                    chartFullscreen
-                      ? t("chart.exitFullscreen")
-                      : t("chart.fullscreen")
-                  }
-                  onClick={() => setChartFullscreen((v) => !v)}
-                >
-                  {chartFullscreen ? (
-                    <Minimize2 className="h-4 w-4" />
-                  ) : (
-                    <Maximize2 className="h-4 w-4" />
-                  )}
-                </Button>
               </div>
-              <p className="text-xs text-muted-foreground">
-                {t("chart.showingCount", {
-                  shown:
-                    chartView === "family" || chartView === "close"
-                      ? familyViewData.people.length
-                      : chartPeople.length,
-                  total: people.length,
-                })}
-              </p>
+              <select
+                className="h-9 rounded-md border bg-background px-2 text-sm"
+                value={chartView}
+                onChange={(e) =>
+                  setChartView(
+                    e.target.value as
+                      | "family"
+                      | "close"
+                      | "pedigree"
+                      | "descendants"
+                      | "fan",
+                  )
+                }
+                aria-label={t("tree.viewOptions")}
+              >
+                <option value="family">{t("chart.viewFamily")}</option>
+                <option value="close">{t("chart.viewClose")}</option>
+                <option value="pedigree">{t("chart.viewPedigree")}</option>
+                <option value="descendants">{t("chart.viewDescendants")}</option>
+                <option value="fan">{t("chart.viewFan")}</option>
+              </select>
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button type="button" size="sm" variant="outline" className="gap-1.5">
+                    {t("tree.viewOptions")}
+                    <ChevronDown className="h-4 w-4" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-56">
+                  {(chartView === "family" ||
+                    chartView === "descendants" ||
+                    chartView === "pedigree" ||
+                    chartView === "fan") && (
+                    <div className="px-2 py-1.5">
+                      <Label htmlFor="max-gen" className="text-xs text-muted-foreground">
+                        {t("chart.maxGenerations")}
+                      </Label>
+                      <select
+                        id="max-gen"
+                        className="mt-1 h-8 w-full rounded-md border bg-background px-1.5 text-xs"
+                        value={maxGenerations}
+                        onChange={(e) => setMaxGenerations(Number(e.target.value))}
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        {[3, 4, 5, 6, 8, 10, 12, 99].map((n) => (
+                          <option key={n} value={n}>
+                            {n >= 99 ? t("chart.allGenerations") : n}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  )}
+                  {(chartView === "family" || chartView === "close") && (
+                    <DropdownMenuItem onClick={() => setChartCompact((v) => !v)}>
+                      {chartCompact
+                        ? t("chart.densityComfortable")
+                        : t("chart.densityCompact")}
+                    </DropdownMenuItem>
+                  )}
+                  <DropdownMenuItem
+                    onClick={() => {
+                      setHowRelatedPair({
+                        from: detailPerson?.id ?? chartFocusId ?? homePersonId,
+                        to: null,
+                      });
+                      setHowRelatedOpen(true);
+                    }}
+                  >
+                    {t("tree.howRelatedTitle")}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    onClick={() => {
+                      const hid = homePersonId ?? getHomePersonId(treeId);
+                      if (hid == null || !peopleById.has(hid)) {
+                        toast.message(t("tree.noHomePerson"));
+                        return;
+                      }
+                      const p = peopleById.get(hid)!;
+                      setDetailPerson(p);
+                      setChartFocusId((prev) => {
+                        if (prev != null && prev !== hid) {
+                          setFocusTrail((trail) =>
+                            [
+                              prev,
+                              ...trail.filter((id) => id !== prev && id !== hid),
+                            ].slice(0, 8),
+                          );
+                        }
+                        return hid;
+                      });
+                      setHomePersonIdState(hid);
+                      requestCenterOn(hid);
+                    }}
+                  >
+                    {t("tree.goHomePerson")}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => setChartFullscreen((v) => !v)}>
+                    {chartFullscreen
+                      ? t("chart.exitFullscreen")
+                      : t("chart.fullscreen")}
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
             </div>
 
             <div
@@ -2157,8 +2075,8 @@ export default function TreeWorkspace() {
                   </Button>
                 </div>
               )}
-            <Card className={chartFullscreen ? "flex-1 overflow-hidden" : "overflow-hidden"}>
-              <CardContent className={chartFullscreen ? "h-full p-2 sm:p-3 min-w-0 overflow-hidden" : "p-2 sm:p-3 min-w-0 overflow-hidden"}>
+            <Card className={chartFullscreen ? "flex-1 overflow-hidden" : "min-h-[70vh] overflow-hidden"}>
+              <CardContent className={chartFullscreen ? "h-full p-2 sm:p-3 min-w-0 overflow-hidden" : "min-h-[70vh] p-2 sm:p-3 min-w-0 overflow-hidden"}>
                 {(chartView === "family" || chartView === "close") && (
                   chartView === "close" && closeFocusId == null ? (
                     <p className="py-16 text-center text-sm text-muted-foreground">
@@ -2654,6 +2572,7 @@ export default function TreeWorkspace() {
         treeId={treeId}
         open={gedcomImportOpen}
         onOpenChange={setGedcomImportOpen}
+        canReplace={canAdmin}
       />
       <DocumentsDialog
         treeId={treeId}
@@ -3118,7 +3037,7 @@ export default function TreeWorkspace() {
                   </div>
                 </div>
               </SheetHeader>
-              <div className="flex flex-wrap gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <Button
                   size="sm"
                   variant="secondary"
@@ -3128,15 +3047,13 @@ export default function TreeWorkspace() {
                   <Focus className="h-3.5 w-3.5" />
                   {t("detail.profileAction")}
                 </Button>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  className="gap-1.5"
-                  onClick={() => revealOnChart(detailPerson)}
-                >
-                  <Network className="h-3.5 w-3.5" />
-                  {t("detail.showOnChart")}
-                </Button>
+                {canWrite && (
+                  <QuickAddMenu
+                    onPick={(kinship) =>
+                      openAddRelative(detailPerson.id, kinship)
+                    }
+                  />
+                )}
                 {canWrite && (
                   <Button
                     size="sm"
@@ -3151,199 +3068,156 @@ export default function TreeWorkspace() {
                     {t("common.edit")}
                   </Button>
                 )}
-                {canWrite && (
-                  <QuickAddMenu
-                    onPick={(kinship) =>
-                      openAddRelative(detailPerson.id, kinship)
-                    }
-                  />
-                )}
-                <Button
-                  size="sm"
-                  variant="outline"
-                  className="gap-1.5"
-                  onClick={() => {
-                    setChartView("close");
-                    setChartFocusId(detailPerson.id);
-                  }}
-                >
-                  <Home className="h-3.5 w-3.5" />
-                  {t("chart.viewClose")}
-                </Button>
-                <Button
-                  size="sm"
-                  variant={homePersonId === detailPerson.id ? "secondary" : "outline"}
-                  className="gap-1.5"
-                  onClick={() => {
-                    setHomePersonId(treeId, detailPerson.id);
-                    setHomePersonIdState(detailPerson.id);
-                    toast.success(t("tree.homePersonSet"));
-                  }}
-                >
-                  <House className="h-3.5 w-3.5" />
-                  {t("tree.setHomePerson")}
-                </Button>
-                <Button
-                  size="sm"
-                  variant={favoriteIds.includes(detailPerson.id) ? "secondary" : "outline"}
-                  className="gap-1.5"
-                  onClick={() => {
-                    const next = toggleFavoritePersonId(treeId, detailPerson.id);
-                    setFavoriteIds(next);
-                    toast.success(
-                      next.includes(detailPerson.id)
-                        ? t("tree.favoriteAdded")
-                        : t("tree.favoriteRemoved"),
-                    );
-                  }}
-                >
-                  <Star
-                    className={cn(
-                      "h-3.5 w-3.5",
-                      favoriteIds.includes(detailPerson.id) &&
-                        "fill-amber-400 text-amber-500",
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button size="sm" variant="outline" className="gap-1.5">
+                      {t("detail.moreActions")}
+                      <ChevronDown className="h-3.5 w-3.5" />
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end" className="w-56">
+                    <DropdownMenuItem onClick={() => revealOnChart(detailPerson)}>
+                      {t("detail.showOnChart")}
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      onClick={() => {
+                        setChartView("close");
+                        setChartFocusId(detailPerson.id);
+                      }}
+                    >
+                      {t("chart.viewClose")}
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      onClick={() => {
+                        setHowRelatedPair({ from: detailPerson.id, to: null });
+                        setHowRelatedOpen(true);
+                      }}
+                    >
+                      {t("tree.howRelatedTitle")}
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      onClick={() => {
+                        setHomePersonId(treeId, detailPerson.id);
+                        setHomePersonIdState(detailPerson.id);
+                        toast.success(t("tree.homePersonSet"));
+                      }}
+                    >
+                      {t("tree.setHomePerson")}
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      onClick={() => {
+                        const next = toggleFavoritePersonId(treeId, detailPerson.id);
+                        setFavoriteIds(next);
+                        toast.success(
+                          next.includes(detailPerson.id)
+                            ? t("tree.favoriteAdded")
+                            : t("tree.favoriteRemoved"),
+                        );
+                      }}
+                    >
+                      {favoriteIds.includes(detailPerson.id)
+                        ? t("tree.unfavorite")
+                        : t("tree.favorite")}
+                    </DropdownMenuItem>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem
+                      onClick={() => {
+                        const url = absoluteUrl(
+                          buildTreePersonPath(treeId, detailPerson.id, {
+                            view: chartView,
+                            tab: mainTab,
+                          }),
+                        );
+                        void navigator.clipboard.writeText(url);
+                        toast.success(t("detail.linkCopied"));
+                      }}
+                    >
+                      {t("detail.copyPersonLink")}
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => copyPersonCard(detailPerson)}>
+                      {t("tree.copyPersonCard")}
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => sharePersonWhatsApp(detailPerson)}>
+                      {t("tree.sharePersonWhatsApp")}
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => setQrPerson(detailPerson)}>
+                      {t("share.showQR")}
+                    </DropdownMenuItem>
+                    {shareUrl && (
+                      <DropdownMenuItem
+                        onClick={() => {
+                          const url = absoluteUrl(
+                            buildSharePersonPath(tree.shareToken!, detailPerson.id),
+                          );
+                          void navigator.clipboard.writeText(url);
+                          toast.success(t("detail.sharePersonCopied"));
+                        }}
+                      >
+                        {t("detail.copySharePersonLink")}
+                      </DropdownMenuItem>
                     )}
-                  />
-                  {favoriteIds.includes(detailPerson.id)
-                    ? t("tree.unfavorite")
-                    : t("tree.favorite")}
-                </Button>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  className="gap-1.5"
-                  onClick={() => {
-                    const url = absoluteUrl(
-                      buildTreePersonPath(treeId, detailPerson.id, {
-                        view: chartView,
-                        tab: mainTab,
-                      }),
-                    );
-                    void navigator.clipboard.writeText(url);
-                    toast.success(t("detail.linkCopied"));
-                  }}
-                >
-                  <LinkIcon className="h-3.5 w-3.5" />
-                  {t("detail.copyPersonLink")}
-                </Button>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  className="gap-1.5"
-                  onClick={() => copyPersonCard(detailPerson)}
-                >
-                  <Copy className="h-3.5 w-3.5" />
-                  {t("tree.copyPersonCard")}
-                </Button>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  className="gap-1.5"
-                  onClick={() => sharePersonWhatsApp(detailPerson)}
-                >
-                  <MessageCircle className="h-3.5 w-3.5" />
-                  {t("tree.sharePersonWhatsApp")}
-                </Button>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  className="gap-1.5"
-                  onClick={() => setQrPerson(detailPerson)}
-                >
-                  <QrCode className="h-3.5 w-3.5" />
-                  {t("share.showQR")}
-                </Button>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  className="gap-1.5"
-                  onClick={() => {
-                    downloadPersonVCard(detailPerson, {
-                      url: absoluteUrl(
-                        buildTreePersonPath(treeId, detailPerson.id, {
-                          tab: "chart",
-                        }),
-                      ),
-                      treeName: tree.name,
-                    });
-                    toast.success(t("detail.vcardDownloaded"));
-                  }}
-                >
-                  <Contact className="h-3.5 w-3.5" />
-                  {t("detail.downloadVcard")}
-                </Button>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  className="gap-1.5"
-                  onClick={() => {
-                    downloadPersonJson(detailPerson, people, rels, {
-                      url: absoluteUrl(
-                        buildTreePersonPath(treeId, detailPerson.id, {
-                          tab: "chart",
-                        }),
-                      ),
-                      treeName: tree.name,
-                    });
-                    toast.success(t("detail.jsonDownloaded"));
-                  }}
-                >
-                  <FileDown className="h-3.5 w-3.5" />
-                  {t("detail.downloadPersonJson")}
-                </Button>
-                {shareUrl && (
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    className="gap-1.5"
-                    onClick={() => {
-                      const url = absoluteUrl(
-                        buildSharePersonPath(tree.shareToken!, detailPerson.id),
-                      );
-                      void navigator.clipboard.writeText(url);
-                      toast.success(t("detail.sharePersonCopied"));
-                    }}
-                  >
-                    <Share2 className="h-3.5 w-3.5" />
-                    {t("detail.copySharePersonLink")}
-                  </Button>
-                )}
-                <Button
-                  size="sm"
-                  variant="outline"
-                  className="gap-1.5"
-                  onClick={() =>
-                    navigate(buildPrintRootPath(treeId, detailPerson.id))
-                  }
-                >
-                  <Printer className="h-3.5 w-3.5" />
-                  {t("detail.printFromHere")}
-                </Button>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  className="gap-1.5"
-                  onClick={() => setProfilePrintPerson(detailPerson)}
-                >
-                  <Printer className="h-3.5 w-3.5" />
-                  {t("tree.printPersonProfile")}
-                </Button>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  className="gap-1.5"
-                  onClick={() => {
-                    setHowRelatedPair({
-                      from: detailPerson.id,
-                      to: null,
-                    });
-                    setHowRelatedOpen(true);
-                  }}
-                >
-                  <GitCompareArrows className="h-3.5 w-3.5" />
-                  {t("tree.howRelatedTitle")}
-                </Button>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem
+                      onClick={() =>
+                        navigate(buildPrintRootPath(treeId, detailPerson.id))
+                      }
+                    >
+                      {t("detail.printFromHere")}
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => setProfilePrintPerson(detailPerson)}>
+                      {t("tree.printPersonProfile")}
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      onClick={() => {
+                        downloadPersonVCard(detailPerson, {
+                          url: absoluteUrl(
+                            buildTreePersonPath(treeId, detailPerson.id, {
+                              tab: "chart",
+                            }),
+                          ),
+                          treeName: tree.name,
+                        });
+                        toast.success(t("detail.vcardDownloaded"));
+                      }}
+                    >
+                      {t("detail.downloadVcard")}
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      onClick={() => {
+                        downloadPersonJson(detailPerson, people, rels, {
+                          url: absoluteUrl(
+                            buildTreePersonPath(treeId, detailPerson.id, {
+                              tab: "chart",
+                            }),
+                          ),
+                          treeName: tree.name,
+                        });
+                        toast.success(t("detail.jsonDownloaded"));
+                      }}
+                    >
+                      {t("detail.downloadPersonJson")}
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
               </div>
+              <ImmediateFamilyStrip
+                members={immediateMembers}
+                people={people}
+                rels={rels}
+                onSelect={(p) => {
+                  setDetailPerson(p);
+                  setChartFocusId(p.id);
+                  requestCenterOn(p.id);
+                }}
+              />
+              <Collapsible open={detailMoreOpen} onOpenChange={setDetailMoreOpen}>
+                <CollapsibleTrigger asChild>
+                  <Button type="button" variant="ghost" className="w-full justify-between px-2">
+                    {t("detail.moreDetails")}
+                    <ChevronDown className={cn("h-4 w-4 transition", detailMoreOpen && "rotate-180")} />
+                  </Button>
+                </CollapsibleTrigger>
+                <CollapsibleContent className="space-y-3">
               {homePersonId != null &&
                 homePersonId !== detailPerson.id &&
                 peopleById.has(homePersonId) && (
@@ -3375,16 +3249,6 @@ export default function TreeWorkspace() {
                     }
                   />
                 )}
-              <ImmediateFamilyStrip
-                members={immediateMembers}
-                people={people}
-                rels={rels}
-                onSelect={(p) => {
-                  setDetailPerson(p);
-                  setChartFocusId(p.id);
-                  requestCenterOn(p.id);
-                }}
-              />
               <BirthOrderStrip
                 siblings={fullSiblings}
                 focusId={detailPerson.id}
@@ -3515,6 +3379,21 @@ export default function TreeWorkspace() {
                   </ol>
                 </div>
               )}
+              {(ranks.amongSiblings ||
+                ranks.amongGenderInTree ||
+                ranks.amongCousins ||
+                detailPerson.twinGroupId != null) && (
+                <PersonRankLines
+                  ranks={ranks}
+                  gender={detailPerson.gender}
+                  t={t}
+                  className="text-xs"
+                  person={detailPerson}
+                  people={people}
+                />
+              )}
+                </CollapsibleContent>
+              </Collapsible>
               <div className="space-y-3 rounded-xl border border-amber-200/80 bg-amber-50/60 p-3 text-sm dark:border-amber-900/40 dark:bg-amber-950/20">
                 <div>
                   <p className="font-semibold text-amber-950 dark:text-amber-100">
@@ -3683,67 +3562,26 @@ export default function TreeWorkspace() {
                   </ul>
                 )}
               </div>
-              {(ranks.amongSiblings ||
-                ranks.amongGenderInTree ||
-                ranks.amongCousins ||
-                detailPerson.twinGroupId != null) && (
-                <PersonRankLines
-                  ranks={ranks}
-                  gender={detailPerson.gender}
-                  t={t}
-                  className="text-xs"
-                  person={detailPerson}
-                  people={people}
-                />
-              )}
               {detailPerson.notes && (
                 <p className="rounded-lg bg-muted/50 p-3 text-sm leading-relaxed break-words">{detailPerson.notes}</p>
               )}
-              <SheetFooter className="gap-2 flex-col-reverse sm:flex-row sm:flex-wrap sm:justify-start">
+              {chartFocusId && (
                 <Button
-                  className="gap-2 w-full sm:w-auto"
-                  variant={chartFocusId === detailPerson.id ? "secondary" : "default"}
-                  onClick={() => void openPersonTree(detailPerson.id)}
-                  disabled={ensureLineageMut.isPending}
+                  className="gap-2 w-full"
+                  variant="outline"
+                  onClick={() => setChartFocusId(null)}
                 >
-                  <Focus className="h-4 w-4" />
-                  {chartFocusId === detailPerson.id
-                    ? t("detail.viewingFocusedTree")
-                    : ensureLineageMut.isPending
-                      ? t("common.saving")
-                      : t("detail.viewPersonTree")}
+                  {t("detail.viewFullTree")}
                 </Button>
-                {chartFocusId && (
-                  <Button
-                    className="gap-2 w-full sm:w-auto"
-                    variant="outline"
-                    onClick={() => setChartFocusId(null)}
-                  >
-                    {t("detail.viewFullTree")}
-                  </Button>
-                )}
-              </SheetFooter>
+              )}
               {canWrite && (
                 <SheetFooter className="gap-2 flex-col-reverse sm:flex-row sm:flex-wrap sm:justify-start pt-0">
-                  <Button
-                    className="gap-2 w-full sm:w-auto"
-                    onClick={() => openAddRelative(detailPerson.id, "son")}
-                  >
-                    <UserPlus className="h-4 w-4" /> {t("tree.addRelative")}
-                  </Button>
                   <Button
                     variant="outline"
                     className="gap-2 w-full sm:w-auto"
                     onClick={() => { setLinkAnchor(detailPerson); setDetailPerson(null); }}
                   >
                     <Link2 className="h-4 w-4" /> {t("common.link")}
-                  </Button>
-                  <Button
-                    variant="outline"
-                    className="gap-2 w-full sm:w-auto"
-                    onClick={() => { setEditPerson(detailPerson); setDetailPerson(null); }}
-                  >
-                    <Pencil className="h-4 w-4" /> {t("common.edit")}
                   </Button>
                   <Button
                     variant="destructive"
@@ -3808,246 +3646,5 @@ function InfoRow({ label, value }: { label: string; value: string }) {
       <p className="text-xs text-muted-foreground">{label}</p>
       <p className="font-medium">{value}</p>
     </div>
-  );
-}
-
-/* ───────────── حوار إعدادات الشجرة ───────────── */
-function TreeSettingsDialog({
-  treeId,
-  open,
-  onOpenChange,
-  tree,
-  myRole,
-}: {
-  treeId: number;
-  open: boolean;
-  onOpenChange: (o: boolean) => void;
-  tree: {
-    name: string;
-    tribe: string | null;
-    region: string | null;
-    description: string | null;
-    visibility: TreeVisibility;
-    femaleDisplay: FemaleDisplay;
-    hideLiving: boolean;
-  };
-  myRole: TreeRole;
-}) {
-  const utils = trpc.useUtils();
-  const navigate = useNavigate();
-  const { t } = useTranslation();
-  const L = useLabels();
-  const [name, setName] = useState(tree.name);
-  const [tribe, setTribe] = useState(tree.tribe ?? "");
-  const [region, setRegion] = useState(tree.region ?? "");
-  const [description, setDescription] = useState(tree.description ?? "");
-  const [visibility, setVisibility] = useState<TreeVisibility>(tree.visibility);
-  const [femaleDisplay, setFemaleDisplay] = useState<FemaleDisplay>(tree.femaleDisplay);
-  const [hideLiving, setHideLiving] = useState(tree.hideLiving);
-  const [confirmDelete, setConfirmDelete] = useState(false);
-  const [confirmClear, setConfirmClear] = useState(false);
-
-  const updateMut = trpc.tree.update.useMutation({
-    onSuccess: async () => {
-      toast.success(t("settings.saved"));
-      await utils.tree.get.invalidate({ id: treeId });
-      onOpenChange(false);
-    },
-    onError: (e) => toast.error(e.message),
-  });
-
-  const deleteMut = trpc.tree.remove.useMutation({
-    onSuccess: async () => {
-      toast.success(t("settings.deleted"));
-      await utils.tree.listMine.invalidate();
-      navigate("/dashboard");
-    },
-    onError: (e) => toast.error(e.message),
-  });
-
-  const dedupeMut = trpc.person.removeDuplicates.useMutation({
-    onSuccess: async (res) => {
-      toast.success(
-        t("settings.removeDuplicatesDone", {
-          removed: res.removed,
-          kept: res.kept,
-        }),
-      );
-      await utils.person.list.invalidate({ treeId });
-      await utils.tree.get.invalidate({ id: treeId });
-    },
-    onError: (e) => toast.error(e.message),
-  });
-
-  const clearMut = trpc.person.clearAll.useMutation({
-    onSuccess: async (res) => {
-      toast.success(t("settings.clearPeopleDone", { cleared: res.cleared }));
-      setConfirmClear(false);
-      await utils.person.list.invalidate({ treeId });
-      await utils.tree.get.invalidate({ id: treeId });
-    },
-    onError: (e) => toast.error(e.message),
-  });
-
-  return (
-    <>
-      <Dialog open={open} onOpenChange={onOpenChange}>
-        <DialogContent className="sm:max-w-lg max-h-[90vh] overflow-y-auto w-[calc(100%-1.5rem)]">
-          <DialogHeader className="text-start pe-8">
-            <DialogTitle className="font-display text-xl">{t("settings.title")}</DialogTitle>
-          </DialogHeader>
-          <div className="space-y-4">
-            <div className="space-y-2">
-              <Label>{t("settings.name")}</Label>
-              <Input value={name} onChange={(e) => setName(e.target.value)} />
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div className="space-y-2">
-                <Label>{t("settings.tribe")}</Label>
-                <Input value={tribe} onChange={(e) => setTribe(e.target.value)} />
-              </div>
-              <div className="space-y-2">
-                <Label>{t("settings.region")}</Label>
-                <Input value={region} onChange={(e) => setRegion(e.target.value)} />
-              </div>
-            </div>
-            <div className="space-y-2">
-              <Label>{t("settings.desc")}</Label>
-              <Textarea value={description} onChange={(e) => setDescription(e.target.value)} rows={2} />
-            </div>
-
-            <div className="rounded-xl border p-4 space-y-4">
-              <p className="font-bold text-sm flex items-center gap-2">
-                <Eye className="h-4 w-4 text-primary" /> {t("settings.privacyTitle")}
-              </p>
-              <div className="space-y-2">
-                <Label>{t("settings.whoSees")}</Label>
-                <Select value={visibility} onValueChange={(v) => setVisibility(v as TreeVisibility)}>
-                  <SelectTrigger><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    {(Object.keys(L.visibility) as TreeVisibility[]).map((k) => (
-                      <SelectItem key={k} value={k}>
-                        {L.visibility[k]} {t("common.emDash")}{" "}
-                        {L.visibilityDescriptions[k]}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="space-y-2">
-                <Label>{t("settings.femaleNames")}</Label>
-                <Select value={femaleDisplay} onValueChange={(v) => setFemaleDisplay(v as FemaleDisplay)}>
-                  <SelectTrigger><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    {(Object.keys(L.femaleDisplay) as FemaleDisplay[]).map((k) => (
-                      <SelectItem key={k} value={k}>{L.femaleDisplay[k]}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="flex items-center justify-between rounded-lg border p-3">
-                <Label>{t("settings.hideLiving")}</Label>
-                <Switch checked={hideLiving} onCheckedChange={setHideLiving} />
-              </div>
-            </div>
-
-            {(myRole === "owner" || myRole === "admin") && (
-              <div className="rounded-xl border border-amber-500/40 p-4 space-y-3">
-                <p className="font-bold text-sm">{t("settings.removeDuplicates")}</p>
-                <p className="text-xs text-muted-foreground">
-                  {t("settings.removeDuplicatesHint")}
-                </p>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  disabled={dedupeMut.isPending}
-                  onClick={() => dedupeMut.mutate({ treeId })}
-                >
-                  {dedupeMut.isPending
-                    ? t("common.saving")
-                    : t("settings.removeDuplicates")}
-                </Button>
-              </div>
-            )}
-
-            {myRole === "owner" && (
-              <div className="rounded-xl border border-destructive/40 p-4 space-y-3">
-                <p className="font-bold text-sm text-destructive mb-2">{t("settings.danger")}</p>
-                <div className="space-y-2">
-                  <p className="text-xs text-muted-foreground">{t("settings.clearPeopleHint")}</p>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="border-destructive/50 text-destructive"
-                    onClick={() => setConfirmClear(true)}
-                  >
-                    {t("settings.clearPeople")}
-                  </Button>
-                </div>
-                <Button variant="destructive" size="sm" onClick={() => setConfirmDelete(true)}>
-                  {t("settings.deleteTree")}
-                </Button>
-              </div>
-            )}
-          </div>
-          <DialogFooter className="gap-2">
-            <Button variant="outline" onClick={() => onOpenChange(false)}>{t("common.cancel")}</Button>
-            <Button
-              onClick={() =>
-                updateMut.mutate({
-                  id: treeId,
-                  name: name.trim(),
-                  tribe: tribe.trim() || null,
-                  region: region.trim() || null,
-                  description: description.trim() || null,
-                  visibility,
-                  femaleDisplay,
-                  hideLiving,
-                })
-              }
-              disabled={!name.trim() || updateMut.isPending}
-            >
-              {updateMut.isPending ? t("common.saving") : t("common.save")}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      <AlertDialog open={confirmClear} onOpenChange={setConfirmClear}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{t("settings.clearPeopleTitle")}</AlertDialogTitle>
-            <AlertDialogDescription>{t("settings.clearPeopleBody")}</AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter className="gap-2">
-            <AlertDialogCancel>{t("common.goBack")}</AlertDialogCancel>
-            <AlertDialogAction
-              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-              onClick={() => clearMut.mutate({ treeId })}
-            >
-              {t("settings.clearPeopleConfirm")}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-
-      <AlertDialog open={confirmDelete} onOpenChange={setConfirmDelete}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{t("settings.deleteTreeTitle")}</AlertDialogTitle>
-            <AlertDialogDescription>{t("settings.deleteTreeBody")}</AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter className="gap-2">
-            <AlertDialogCancel>{t("common.goBack")}</AlertDialogCancel>
-            <AlertDialogAction
-              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-              onClick={() => deleteMut.mutate({ id: treeId })}
-            >
-              {t("settings.deleteTreeConfirm")}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-    </>
   );
 }

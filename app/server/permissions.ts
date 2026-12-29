@@ -169,6 +169,15 @@ export function filterLinksForPeople(
   return links.filter((link) => visibleIds.has(link.localPersonId));
 }
 
+export function filterChangeLogsForViewer<
+  T extends { personId: number | null },
+>(logs: T[], visiblePersonIds: Set<number>, seeAll: boolean): T[] {
+  if (seeAll) return logs;
+  return logs.filter(
+    (log) => log.personId == null || visiblePersonIds.has(log.personId),
+  );
+}
+
 export function sanitizeMemberTreeData<
   T extends {
     people: Person[];

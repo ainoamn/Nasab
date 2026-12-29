@@ -2,6 +2,7 @@ import { lazy, Suspense } from "react";
 import { Routes, Route } from "react-router";
 import { Toaster } from "@/components/ui/sonner";
 import { NavigationWarmup } from "@/components/NavigationWarmup";
+import SkipLink from "@/components/SkipLink";
 import { BhdSilentSso } from "@/components/bhd/BhdSilentSso";
 import Home from "./pages/Home";
 import Login from "./pages/Login";
@@ -39,6 +40,7 @@ function PageLoader() {
 export default function App() {
   return (
     <>
+      <SkipLink />
       <Routes>
         <Route path="/" element={<Home />} />
         <Route path="/login" element={<Login />} />

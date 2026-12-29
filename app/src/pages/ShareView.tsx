@@ -624,7 +624,7 @@ export default function ShareView() {
         </div>
       ) : null}
 
-      <main className="mx-auto max-w-7xl px-4 py-8">
+      <main id="main-content" className="mx-auto max-w-7xl px-4 py-8">
         <div className="mb-6 text-center">
           <h1 className="font-display text-3xl font-bold">{t("share.treeOf", { name: tree.name })}</h1>
           <p className="mt-1 text-muted-foreground">

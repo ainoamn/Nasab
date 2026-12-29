@@ -12,12 +12,18 @@ import {
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import { FileDown, Upload } from "lucide-react";
-import { parseGedcom } from "@/lib/gedcomImport";
+import {
+  GEDCOM_MAX_BYTES,
+  GEDCOM_MAX_LINKS,
+  GEDCOM_MAX_PEOPLE,
+  parseGedcom,
+} from "@/lib/gedcomImport";
 
 type Props = {
   treeId: number;
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  canReplace?: boolean;
 };
 
 /** استيراد ملف GEDCOM (.ged) إلى الشجرة */
@@ -25,6 +31,7 @@ export default function GedcomImportDialog({
   treeId,
   open,
   onOpenChange,
+  canReplace = false,
 }: Props) {
   const utils = trpc.useUtils();
   const { t } = useTranslation();
@@ -70,6 +77,10 @@ export default function GedcomImportDialog({
   });
 
   const onFile = async (file: File) => {
+    if (file.size > GEDCOM_MAX_BYTES) {
+      toast.error(t("gedcomImport.tooLarge"));
+      return;
+    }
     const text = await file.text();
     try {
       const parsed = parseGedcom(text);
@@ -77,7 +88,15 @@ export default function GedcomImportDialog({
         toast.error(t("gedcomImport.noPeople"));
         return;
       }
+      if (
+        parsed.people.length > GEDCOM_MAX_PEOPLE ||
+        parsed.links.length > GEDCOM_MAX_LINKS
+      ) {
+        toast.error(t("gedcomImport.tooMany"));
+        return;
+      }
       setPayload(parsed);
+      if (!canReplace) setReplace(false);
       setFileName(file.name);
       const twinKeys = new Set(
         parsed.people
@@ -90,8 +109,11 @@ export default function GedcomImportDialog({
         twins: twinKeys.size,
         sample: parsed.people.slice(0, 5).map((p) => p.givenName),
       });
-    } catch {
-      toast.error(t("gedcomImport.parseError"));
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "";
+      if (/too large/i.test(message)) toast.error(t("gedcomImport.tooLarge"));
+      else if (/too many/i.test(message)) toast.error(t("gedcomImport.tooMany"));
+      else toast.error(t("gedcomImport.parseError"));
     }
   };
 
@@ -145,14 +167,16 @@ export default function GedcomImportDialog({
               </p>
             )}
             <p className="text-xs text-muted-foreground">{t("gedcomImport.mergeHint")}</p>
-            <label className="flex items-center gap-2 text-xs pt-1">
-              <input
-                type="checkbox"
-                checked={replace}
-                onChange={(e) => setReplace(e.target.checked)}
-              />
-              {t("gedcomImport.replace")}
-            </label>
+            {canReplace ? (
+              <label className="flex items-center gap-2 text-xs pt-1">
+                <input
+                  type="checkbox"
+                  checked={replace}
+                  onChange={(e) => setReplace(e.target.checked)}
+                />
+                {t("gedcomImport.replace")}
+              </label>
+            ) : null}
           </div>
         )}
 
@@ -166,7 +190,7 @@ export default function GedcomImportDialog({
               if (!payload) return;
               mut.mutate({
                 treeId,
-                mode: replace ? "replace" : "merge",
+                mode: canReplace && replace ? "replace" : "merge",
                 people: payload.people,
                 links: payload.links,
               });

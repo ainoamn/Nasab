@@ -30,6 +30,10 @@ export type ParsedGedcom = {
   links: GedcomLinkDraft[];
 };
 
+export const GEDCOM_MAX_BYTES = 2 * 1024 * 1024;
+export const GEDCOM_MAX_PEOPLE = 2000;
+export const GEDCOM_MAX_LINKS = 5000;
+
 const MONTHS: Record<string, number> = {
   JAN: 1,
   FEB: 2,
@@ -157,6 +161,9 @@ export function assignTwinGroupKeys(
  * محلّل GEDCOM 5.5.1 مبسّط — أفراد + روابط أب/زوج من FAM + توائم (_TGID / ASSO).
  */
 export function parseGedcom(text: string): ParsedGedcom {
+  if (text.length > GEDCOM_MAX_BYTES) {
+    throw new Error("GEDCOM file is too large");
+  }
   const lines = text
     .replace(/^\uFEFF/, "")
     .split(/\r?\n/)
@@ -193,7 +200,7 @@ export function parseGedcom(text: string): ParsedGedcom {
   const twinAssocs: Array<{ fromKey: string; toKey: string }> = [];
 
   for (const rec of records) {
-    if (rec.tag !== "INDI" || !rec.xref) continue;
+    if (rec.tag !== "INDI" || !rec.xref || peopleKeys.has(rec.xref)) continue;
     let nameRaw = "";
     let sex = "M";
     let kunya: string | null = null;
@@ -310,6 +317,13 @@ export function parseGedcom(text: string): ParsedGedcom {
       if (husb) addLink("parent", husb, c);
       if (wife) addLink("parent", wife, c);
     }
+  }
+
+  if (people.length > GEDCOM_MAX_PEOPLE) {
+    throw new Error("GEDCOM file has too many people");
+  }
+  if (links.length > GEDCOM_MAX_LINKS) {
+    throw new Error("GEDCOM file has too many links");
   }
 
   return { people, links };

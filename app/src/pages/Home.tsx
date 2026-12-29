@@ -82,6 +82,7 @@ export default function Home() {
       </header>
 
       {/* البطل */}
+      <main id="main-content">
       <section className="relative overflow-hidden">
         <div className="absolute inset-0 bg-gradient-to-b from-primary/5 via-transparent to-transparent" />
         <div className="relative mx-auto max-w-7xl px-4 py-14 sm:py-20 md:py-28 text-center">
@@ -252,6 +253,7 @@ export default function Home() {
           )}
         </Button>
       </section>
+      </main>
 
       <BhdSiteFooter />
     </div>

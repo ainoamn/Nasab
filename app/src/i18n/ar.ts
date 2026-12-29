@@ -28,6 +28,7 @@ export const ar = {
     search: "ابحث...",
     confirm: "تأكيد",
     goBack: "تراجع",
+    skipToContent: "تخطَّ إلى المحتوى",
   },
   nav: {
     features: "المميزات",
@@ -376,6 +377,7 @@ export const ar = {
     actions: {
       menu: "إجراءات الشجرة",
       open: "فتح الشجرة",
+      openTree: "فتح شجرة {{name}}",
       pause: "إيقاف مؤقت",
       resume: "تفعيل",
       archive: "أرشفة",
@@ -716,6 +718,12 @@ export const ar = {
     print: "طباعة",
     settings: "الإعدادات",
     addPerson: "إضافة شخص",
+    more: "المزيد",
+    tools: "أدوات الشجرة",
+    toolsHint: "المفضلة والمناسبات والملاحظات البحثية",
+    otherViews: "أقسام أخرى",
+    viewOptions: "خيارات العرض",
+    peopleTab: "الأفراد",
     importExcel: "استيراد Excel",
     copyLink: "نسخ الرابط",
     linkCopied: "نُسخ رابط المشاركة",
@@ -1150,6 +1158,8 @@ export const ar = {
     preview: "{{people}} شخص · {{links}} رابط · {{twins}} مجموعة توأم",
     noPeople: "لا يوجد أفراد في الملف",
     parseError: "تعذّر قراءة ملف GEDCOM",
+    tooLarge: "الملف أكبر من الحد المسموح (2 ميغابايت)",
+    tooMany: "الملف يحتوي أفراداً أو روابط أكثر من الحد المسموح",
     timeout:
       "انتهت مهلة الاستيراد أو انقطع الاتصال — أعد المحاولة. إن تكرّر الأمر احذف الأفراد الناقصين ثم استورد من جديد.",
     mergeHint: "الاستيراد يدمج مع الموجود ولا يكرر الأسماء المتطابقة.",
@@ -1461,6 +1471,8 @@ export const ar = {
     markOrder: "ت{{order}}/{{total}}",
   },
   detail: {
+    moreDetails: "تفاصيل إضافية",
+    moreActions: "إجراءات أخرى",
     kunya: "الكنية",
     laqab: "اللقب",
     clan: "الفخذ",

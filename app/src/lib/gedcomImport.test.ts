@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { parseGedcom } from "@/lib/gedcomImport";
+import {
+  GEDCOM_MAX_BYTES,
+  parseGedcom,
+} from "@/lib/gedcomImport";
 import { buildGedcom } from "@/lib/gedcomExport";
 import type { Person } from "@db/tables";
 
@@ -126,5 +129,17 @@ describe("parseGedcom", () => {
     const ged = buildGedcom("rt", people, []);
     const parsed = parseGedcom(ged);
     expect(parsed.people.every((p) => p.twinGroupKey === "5")).toBe(true);
+  });
+
+  it("rejects oversized files and duplicate person keys", () => {
+    expect(() => parseGedcom("x".repeat(GEDCOM_MAX_BYTES + 1))).toThrow(/too large/i);
+    const parsed = parseGedcom(`0 @I1@ INDI
+1 NAME أول //
+0 @I1@ INDI
+1 NAME ثان //
+0 TRLR
+`);
+    expect(parsed.people).toHaveLength(1);
+    expect(parsed.people[0]?.givenName).toBe("أول");
   });
 });
