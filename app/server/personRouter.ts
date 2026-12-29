@@ -29,6 +29,7 @@ import {
   extractGedcomKey,
   personImportFingerprint,
 } from "./lib/gedcom-merge";
+import { mergeTreeDuplicates } from "./queries/merge-duplicates";
 
 const spouseDateFields = {
   marriageDay: z.number().int().min(1).max(31).nullish(),
@@ -1790,57 +1791,17 @@ export const personRouter = createRouter({
   removeDuplicates: authedQuery
     .input(z.object({ treeId: z.number().int().positive() }))
     .mutation(async ({ ctx, input }) => {
-      const db = getDb();
       await requireTreeRole(ctx.user.id, input.treeId, "admin");
-      const rows = (await db
-        .select()
-        .from(persons)
-        .where(
-          and(eq(persons.treeId, input.treeId), isNull(persons.deletedAt)),
-        )) as Person[];
-      rows.sort((a, b) => a.id - b.id);
-
-      const keep = new Map<string, number>();
-      const dropIds: number[] = [];
-      for (const p of rows) {
-        const fp = personImportFingerprint(p);
-        if (keep.has(fp)) dropIds.push(p.id);
-        else keep.set(fp, p.id);
+      const result = await mergeTreeDuplicates(input.treeId);
+      if (result.removed > 0) {
+        await logChange({
+          treeId: input.treeId,
+          userId: ctx.user.id,
+          action: "remove_duplicates",
+          details: `دُمج ${result.removed} فرداً مكرراً مع الإبقاء على الروابط`,
+        });
       }
-      if (dropIds.length === 0) {
-        return { removed: 0, kept: rows.length };
-      }
-
-      const now = new Date();
-      const BATCH = 200;
-      for (let i = 0; i < dropIds.length; i += BATCH) {
-        const chunk = dropIds.slice(i, i + BATCH);
-        await db
-          .update(persons)
-          .set({ deletedAt: now })
-          .where(
-            and(eq(persons.treeId, input.treeId), inArray(persons.id, chunk)),
-          );
-        await db
-          .delete(relationships)
-          .where(
-            and(
-              eq(relationships.treeId, input.treeId),
-              or(
-                inArray(relationships.fromPersonId, chunk),
-                inArray(relationships.toPersonId, chunk),
-              ),
-            ),
-          );
-      }
-
-      await logChange({
-        treeId: input.treeId,
-        userId: ctx.user.id,
-        action: "remove_duplicates",
-        details: `أُزيل ${dropIds.length} فرداً مكرراً`,
-      });
-      return { removed: dropIds.length, kept: keep.size };
+      return result;
     }),
 
   /** تفريغ كل أفراد الشجرة (حذف ناعم) مع مسح الروابط — للمالك/المشرف */

@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { getDb, getNeonSql } from "../queries/connection";
+import { getDb, getNeonSql, isSqliteDb } from "../queries/connection";
 import { ensureHardeningSchema } from "../queries/ensure-hardening-schema";
 
 type Bucket = { count: number; resetAt: number };
@@ -68,6 +68,36 @@ async function sharedRateLimit(opts: {
     }
 
     const db = getDb();
+    if (isSqliteDb()) {
+      const resetMs = resetAt.getTime();
+      await db.run(sql`
+        INSERT INTO rate_limit_buckets (key, count, resetAt)
+        VALUES (${opts.key}, 1, ${resetMs})
+        ON CONFLICT (key) DO UPDATE SET
+          count = CASE
+            WHEN rate_limit_buckets.resetAt <= ${now} THEN 1
+            ELSE rate_limit_buckets.count + 1
+          END,
+          resetAt = CASE
+            WHEN rate_limit_buckets.resetAt <= ${now} THEN ${resetMs}
+            ELSE rate_limit_buckets.resetAt
+          END
+      `);
+      const selected = (await db.all(sql`
+        SELECT count, resetAt FROM rate_limit_buckets WHERE key = ${opts.key}
+      `)) as Array<{ count: number; resetAt: number }>;
+      const row = selected[0];
+      const count = Number(row?.count ?? 1);
+      if (count > opts.limit) {
+        const until = Number(row?.resetAt ?? resetMs);
+        return {
+          ok: false,
+          retryAfterSec: Math.max(1, Math.ceil((until - now) / 1000)),
+        };
+      }
+      return { ok: true };
+    }
+
     await db.execute(sql`
       INSERT INTO rate_limit_buckets (key, count, resetAt)
       VALUES (${opts.key}, 1, ${resetAt})

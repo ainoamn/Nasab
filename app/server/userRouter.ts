@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { TRPCError } from "@trpc/server";
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, gt, inArray, isNull } from "drizzle-orm";
 import { createRouter, authedQuery } from "./middleware";
 import { getDb } from "./queries/connection";
 import {
@@ -14,6 +14,7 @@ import {
   treeMembers,
   trees,
   users,
+  invites,
 } from "@db/tables";
 import { incrementSessionVersion } from "./queries/users";
 import { SUBSCRIPTION_PLANS } from "@contracts/constants";
@@ -65,6 +66,65 @@ function pickProfile(user: typeof users.$inferSelect) {
 }
 
 export const userRouter = createRouter({
+  /** دعوات معلّقة ونشاط حديث للأشجار التي ينتمي إليها المستخدم */
+  inbox: authedQuery.query(async ({ ctx }) => {
+    const db = getDb();
+    const email = (ctx.user.email ?? "").trim().toLowerCase();
+    const memberships = await db
+      .select({ treeId: treeMembers.treeId, treeName: trees.name })
+      .from(treeMembers)
+      .innerJoin(trees, eq(treeMembers.treeId, trees.id))
+      .where(eq(treeMembers.userId, ctx.user.id));
+    const treeIds = memberships.map((row) => row.treeId);
+    const treeNames = new Map(memberships.map((row) => [row.treeId, row.treeName]));
+
+    const inviteRows = email
+      ? await db
+          .select({
+            token: invites.token,
+            treeId: invites.treeId,
+            role: invites.role,
+            expiresAt: invites.expiresAt,
+            treeName: trees.name,
+          })
+          .from(invites)
+          .innerJoin(trees, eq(invites.treeId, trees.id))
+          .where(
+            and(
+              eq(invites.email, email),
+              eq(invites.revoked, false),
+              isNull(invites.acceptedAt),
+              gt(invites.expiresAt, new Date()),
+            ),
+          )
+      : [];
+
+    const events = treeIds.length
+      ? await db
+          .select({
+            id: changeLogs.id,
+            treeId: changeLogs.treeId,
+            action: changeLogs.action,
+            details: changeLogs.details,
+            createdAt: changeLogs.createdAt,
+            userName: users.name,
+          })
+          .from(changeLogs)
+          .innerJoin(users, eq(changeLogs.userId, users.id))
+          .where(inArray(changeLogs.treeId, treeIds))
+          .orderBy(desc(changeLogs.createdAt))
+          .limit(20)
+      : [];
+
+    return {
+      invites: inviteRows,
+      events: events.map((event) => ({
+        ...event,
+        treeName: treeNames.get(event.treeId) ?? "",
+      })),
+    };
+  }),
+
   /** ملف شخصي سريع */
   getProfile: authedQuery.query(async ({ ctx }) => {
     await ensureUserIdentity(ctx.user.id);

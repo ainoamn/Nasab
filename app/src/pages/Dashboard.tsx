@@ -95,6 +95,9 @@ export default function Dashboard() {
   const accountQuery = trpc.user.getAccount.useQuery(undefined, {
     enabled: isAuthenticated,
   });
+  const inboxQuery = trpc.user.inbox.useQuery(undefined, {
+    enabled: isAuthenticated,
+  });
 
   const createMut = trpc.tree.create.useMutation({
     onSuccess: async (res) => {
@@ -313,6 +316,24 @@ export default function Dashboard() {
             </Button>
           </div>
         </div>
+
+        {(inboxQuery.data?.invites.length ?? 0) > 0 ? (
+          <div className="mb-6 rounded-md border border-primary/30 bg-primary/5 px-3 py-3 text-sm">
+            <p className="font-medium mb-2">{t("dashboard.pendingInvites")}</p>
+            <div className="flex flex-col gap-2">
+              {inboxQuery.data?.invites.map((invite) => (
+                <Button
+                  key={invite.token}
+                  variant="outline"
+                  className="justify-start"
+                  onClick={() => navigate(`/invite/${invite.token}`)}
+                >
+                  {t("inbox.invite", { tree: invite.treeName })}
+                </Button>
+              ))}
+            </div>
+          </div>
+        ) : null}
 
         {dbConfigured === false || buildBehind ? (
           <div

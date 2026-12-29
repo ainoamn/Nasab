@@ -62,6 +62,7 @@ import { downloadPrintPdf, downloadPrintPng } from "@/lib/printExport";
 import { parsePersonIdParam } from "@/lib/treeUrl";
 import { getHomePersonId } from "@/lib/homePerson";
 import { toast } from "sonner";
+import { BhdPrivacyGate } from "@/components/bhd/BhdPrivacyGate";
 
 const TPL_ICONS: Record<PrintTemplateId, typeof TreePalm> = {
   palm: TreePalm,
@@ -84,7 +85,7 @@ export default function TreePrint() {
   const treeId = parseInt(id ?? "0", 10);
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
-  const { isAuthenticated } = useAuth({ redirectOnUnauthenticated: true });
+  const { isAuthenticated, user } = useAuth({ redirectOnUnauthenticated: true });
   const { liveBuild, mainSha, buildBehind, dbConfigured } = useBuildBehind();
   const { t, i18n } = useTranslation();
   const [template, setTemplate] = useState<PrintTemplateId>("palm");
@@ -211,9 +212,20 @@ export default function TreePrint() {
     return scopeSummaryLabel(scope, root, branch, subgraph.people.length, t);
   }, [scope, subgraph, allPeople, branches, t]);
 
+  const printPrivacyGate = user ? (
+    <BhdPrivacyGate
+      productSub={
+        user.bhdSub ??
+        (user.unionId?.startsWith("bhd:") ? user.unionId.slice(4) : undefined)
+      }
+      productEmail={user.email}
+    />
+  ) : null;
+
   if (printAccessQuery.data && !printAccessQuery.data.allowed) {
     return (
       <div className="min-h-screen bg-muted/40 flex items-center justify-center p-6">
+        {printPrivacyGate}
         <div className="max-w-md rounded-xl border bg-card p-6 text-center space-y-3">
           <p className="font-medium">{t("printPage.planRequired")}</p>
           <Button asChild>
@@ -227,6 +239,7 @@ export default function TreePrint() {
   if (treeQuery.isLoading || dataQuery.isLoading || printAccessQuery.isLoading) {
     return (
       <div className="p-10 space-y-4">
+        {printPrivacyGate}
         <Skeleton className="h-12 w-72 mx-auto" />
         <Skeleton className="h-[500px] rounded-xl" />
       </div>
@@ -276,6 +289,7 @@ export default function TreePrint() {
 
   return (
     <div className="min-h-screen bg-muted/40">
+      {printPrivacyGate}
       <div className="no-print sticky top-0 z-40 border-b bg-background/95 backdrop-blur">
         <div className="mx-auto flex h-14 sm:h-16 max-w-7xl items-center justify-between px-3 sm:px-4 gap-2">
           <Button

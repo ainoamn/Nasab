@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import LanguageSwitcher from "@/components/LanguageSwitcher";
 import { BhdAppSwitcher } from "@/components/bhd/BhdAppSwitcher";
 import { BhdPrivacyGate } from "@/components/bhd/BhdPrivacyGate";
+import NotificationBell from "@/components/NotificationBell";
 import { Button } from "@/components/ui/button";
 import { LayoutDashboard, TreePalm, Shield } from "lucide-react";
 
@@ -67,6 +68,7 @@ export default function AppHeader() {
               <span className="hidden sm:inline">{t("nav.admin")}</span>
             </Button>
           ) : null}
+          {user ? <NotificationBell /> : null}
           {user ? (
             <BhdAppSwitcher
               user={switcherUser}

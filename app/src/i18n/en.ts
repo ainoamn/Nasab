@@ -44,6 +44,11 @@ export const en = {
     logout: "Sign out",
     toggle: "Toggle navigation",
     navigation: "Navigation",
+    notifications: "Notifications",
+  },
+  inbox: {
+    empty: "No new notifications.",
+    invite: "Invitation to join {{tree}}",
   },
   authLayout: {
     signInTitle: "Sign in to continue",
@@ -358,6 +363,7 @@ export const en = {
     title: "Family trees",
     subtitle: "Trees you own and trees you were invited to",
     newTree: "New tree",
+    pendingInvites: "You have invitations waiting",
     emptyTitle: "No tree yet",
     emptyBody: "Create your first family tree, add yourself, your parents and grandparents, then invite relatives to continue with you.",
     createFirst: "Create your first tree",
@@ -1418,7 +1424,7 @@ export const en = {
     danger: "Danger zone",
     removeDuplicates: "Remove duplicate people",
     removeDuplicatesHint:
-      "Keeps the oldest copy of each matching person (name + father + gender + birth year) and removes the rest.",
+      "Keeps the oldest copy of each matching person (name + father + gender + birth year), moves relationships and documents onto it, then removes the extra copy.",
     removeDuplicatesDone: "Removed {{removed}} duplicates — {{kept}} people remain",
     clearPeople: "Clear all people",
     clearPeopleHint: "Removes every person and relationship from this tree (soft-delete).",
